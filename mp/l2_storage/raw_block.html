@@ -392,9 +392,11 @@ per-TP device-path mappings in MP mode.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">raw_block</span></code> owns on-device slot allocation, checkpointing, and recovery
 through <code class="docutils literal notranslate"><span class="pre">RawBlockCore</span></code>. Slot reclamation is driven by the shared/global
 L2 eviction controller or explicit <code class="docutils literal notranslate"><span class="pre">delete()</span></code> calls.</p></li>
-<li><p>POSIX restart recovery validates slot headers with an internal pool of 8
-reader threads. Both regular <code class="docutils literal notranslate"><span class="pre">io_uring</span></code> and <code class="docutils literal notranslate"><span class="pre">io_uring_cmd</span></code> batch header
-reads up to <code class="docutils literal notranslate"><span class="pre">iouring_queue_depth</span></code>.</p></li>
+<li><p>header recovery dispatches by the engine’s <code class="docutils literal notranslate"><span class="pre">max_batch_size</span></code>. Engines with
+<code class="docutils literal notranslate"><span class="pre">max_batch_size</span> <span class="pre">==</span> <span class="pre">1</span></code> (such as posix) validate per-slot headers with an
+internal pool of 8 reader threads, while engines with <code class="docutils literal notranslate"><span class="pre">max_batch_size</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>
+(such as io_uring including <code class="docutils literal notranslate"><span class="pre">io_uring_cmd</span></code>) read the same headers through
+the shared batched path in <code class="docutils literal notranslate"><span class="pre">max_batch_size</span></code>-sized chunks.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">slot_bytes</span></code>, <code class="docutils literal notranslate"><span class="pre">header_bytes</span></code>, and <code class="docutils literal notranslate"><span class="pre">meta_total_bytes</span></code> must be multiples
 of <code class="docutils literal notranslate"><span class="pre">block_align</span></code>.</p></li>
 <li><p>If <code class="docutils literal notranslate"><span class="pre">use_odirect</span></code> or <code class="docutils literal notranslate"><span class="pre">use_uring_cmd</span></code> is enabled, the server’s
