@@ -415,7 +415,14 @@ service, reading only the engine’s own HTTP endpoints (<code class="docutils l
 </span><span id="line-3">Max context (tokens):   131072
 </span><span id="line-4">Status:                 OK
 </span><span id="line-5">Running requests:       3
-</span><span id="line-6">==================================================
+</span><span id="line-6">-------- Cache hits (since engine start) ---------
+</span><span id="line-7">Prefix cache queries (tokens):                1088
+</span><span id="line-8">Prefix cache hits (tokens):                    512
+</span><span id="line-9">Prefix cache hit rate (%):                   47.10
+</span><span id="line-10">External cache queries (tokens):               576
+</span><span id="line-11">External cache hits (tokens):                  544
+</span><span id="line-12">External cache hit rate (%):                 94.40
+</span><span id="line-13">==================================================
 </span></code></pre></div>
 </div>
 <p>The output shows:</p>
@@ -426,9 +433,20 @@ length, from <code class="docutils literal notranslate"><span class="pre">/v1/mo
 <li><p><strong>Running requests</strong> — in-flight requests, summed from the
 <code class="docutils literal notranslate"><span class="pre">vllm:num_requests_running</span></code> metric. Shows <code class="docutils literal notranslate"><span class="pre">N/A</span></code> if metrics are disabled
 or unreachable.</p></li>
+<li><p><strong>Cache hits</strong> — token counts and hit rates since the engine started, read
+from the engine’s <code class="docutils literal notranslate"><span class="pre">/metrics</span></code> and summed over all series. <em>Prefix cache</em> is
+vLLM’s own GPU prefix cache. <em>External cache</em> is the KV connector (LMCache);
+vLLM asks it only about the tokens its prefix cache missed. Without a KV
+connector the external counts stay at <code class="docutils literal notranslate"><span class="pre">0</span></code>. A rate shows <code class="docutils literal notranslate"><span class="pre">N/A</span></code> until its
+cache has been queried, and every row shows <code class="docutils literal notranslate"><span class="pre">N/A</span></code> if <code class="docutils literal notranslate"><span class="pre">/metrics</span></code> is
+unavailable. In <code class="docutils literal notranslate"><span class="pre">--format</span> <span class="pre">json</span></code> output, this is the <code class="docutils literal notranslate"><span class="pre">cache_hits</span></code> object.</p></li>
 </ul>
 <p>Only the <code class="docutils literal notranslate"><span class="pre">/v1/models</span></code> fetch is required: if <code class="docutils literal notranslate"><span class="pre">/health</span></code> or <code class="docutils literal notranslate"><span class="pre">/metrics</span></code> is
-unavailable the command still reports what it can rather than failing.</p>
+unavailable the command still reports what it can rather than failing.
+<code class="docutils literal notranslate"><span class="pre">/metrics</span></code> is optional for both targets, so it gets a 2-second timeout. The
+timeout bounds inactivity (connecting and each read): a <code class="docutils literal notranslate"><span class="pre">/metrics</span></code> that hangs
+delays the report by about 2 seconds, but one that keeps sending data slowly
+can take longer.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>describe<span class="w"> </span>engine<span class="w"> </span>--url<span class="w"> </span>http://localhost:8000<span class="w"> </span>--format<span class="w"> </span>json
 </span></code></pre></div>
 </div>
@@ -438,9 +456,17 @@ unavailable the command still reports what it can rather than failing.</p>
 </span><span id="line-4"><span class="w">    </span><span class="nt">"model"</span><span class="p">:</span><span class="w"> </span><span class="s2">"meta-llama/Llama-3.1-8B-Instruct"</span><span class="p">,</span>
 </span><span id="line-5"><span class="w">    </span><span class="nt">"max_context"</span><span class="p">:</span><span class="w"> </span><span class="mi">131072</span><span class="p">,</span>
 </span><span id="line-6"><span class="w">    </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"OK"</span><span class="p">,</span>
-</span><span id="line-7"><span class="w">    </span><span class="nt">"running_requests"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span>
-</span><span id="line-8"><span class="w">  </span><span class="p">}</span>
-</span><span id="line-9"><span class="p">}</span>
+</span><span id="line-7"><span class="w">    </span><span class="nt">"running_requests"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+</span><span id="line-8"><span class="w">    </span><span class="nt">"cache_hits"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="line-9"><span class="w">      </span><span class="nt">"prefix_cache_query_tokens"</span><span class="p">:</span><span class="w"> </span><span class="mi">1088</span><span class="p">,</span>
+</span><span id="line-10"><span class="w">      </span><span class="nt">"prefix_cache_hit_tokens"</span><span class="p">:</span><span class="w"> </span><span class="mi">512</span><span class="p">,</span>
+</span><span id="line-11"><span class="w">      </span><span class="nt">"prefix_cache_hit_rate"</span><span class="p">:</span><span class="w"> </span><span class="mf">47.1</span><span class="p">,</span>
+</span><span id="line-12"><span class="w">      </span><span class="nt">"external_cache_query_tokens"</span><span class="p">:</span><span class="w"> </span><span class="mi">576</span><span class="p">,</span>
+</span><span id="line-13"><span class="w">      </span><span class="nt">"external_cache_hit_tokens"</span><span class="p">:</span><span class="w"> </span><span class="mi">544</span><span class="p">,</span>
+</span><span id="line-14"><span class="w">      </span><span class="nt">"external_cache_hit_rate"</span><span class="p">:</span><span class="w"> </span><span class="mf">94.4</span>
+</span><span id="line-15"><span class="w">    </span><span class="p">}</span>
+</span><span id="line-16"><span class="w">  </span><span class="p">}</span>
+</span><span id="line-17"><span class="p">}</span>
 </span></code></pre></div>
 </div>
 </section>
