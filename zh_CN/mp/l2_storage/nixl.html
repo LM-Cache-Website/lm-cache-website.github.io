@@ -447,7 +447,16 @@ the filename as <code class="docutils literal notranslate"><span class="pre">@&l
 legacy filename.</p>
 <p><strong>可选字段（用于持久化）：</strong></p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">persist_enabled</span></code> (bool, 默认 <code class="docutils literal notranslate"><span class="pre">true</span></code>): 若为 <code class="docutils literal notranslate"><span class="pre">true</span></code>，关闭时数据文件将保留在磁盘上。若为 <code class="docutils literal notranslate"><span class="pre">false</span></code>，关闭时所有数据文件将被删除。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">persist_enabled</span></code> (bool, default <code class="docutils literal notranslate"><span class="pre">true</span></code>): If <code class="docutils literal notranslate"><span class="pre">true</span></code>, data files
+are kept on disk at shutdown. If <code class="docutils literal notranslate"><span class="pre">false</span></code>, the data files this adapter
+has indexed are deleted on shutdown, including files written by an
+earlier run that a lookup found.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">shared</span></code> (bool, default <code class="docutils literal notranslate"><span class="pre">false</span></code>): Set to <code class="docutils literal notranslate"><span class="pre">true</span></code> when several
+LMCache servers use the same <code class="docutils literal notranslate"><span class="pre">file_path</span></code>, for example on a shared
+filesystem. Shutdown then deletes no files: a <code class="docutils literal notranslate"><span class="pre">*.tmp.*</span></code> file may be
+another server's store in progress, and data files are used by every
+server. <code class="docutils literal notranslate"><span class="pre">shared:</span> <span class="pre">true</span></code> requires <code class="docutils literal notranslate"><span class="pre">persist_enabled:</span> <span class="pre">true</span></code>; the adapter
+rejects the combination with <code class="docutils literal notranslate"><span class="pre">persist_enabled:</span> <span class="pre">false</span></code>.</p></li>
 </ul>
 <p>查找时，若未命中则始终回退到二级存储（磁盘）进行检查；找到文件后，惰性填充内存索引。</p>
 <p><strong>配置示例：</strong></p>
@@ -460,13 +469,20 @@ legacy filename.</p>
 </span><span id="line-7"><span class="c1"># With eviction</span>
 </span><span id="line-8">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "nixl_store_dynamic", "backend": "GDS", "backend_params": {"file_path": "/data/nvme/l2", "use_direct_io": "true", "max_capacity_gb": "50"}, "eviction": {"eviction_policy": "LRU", "trigger_watermark": 0.9, "eviction_ratio": 0.1}}'</span>
 </span><span id="line-9">
-</span><span id="line-10"><span class="c1"># Shard data files across a two-level subdirectory tree</span>
-</span><span id="line-11">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "nixl_store_dynamic", "backend": "POSIX", "backend_params": {"file_path": "/data/lmcache/l2", "use_direct_io": "false", "max_capacity_gb": "10", "shard_dirs": "true"}}'</span>
+</span><span id="line-10"><span class="c1"># Directory shared by several LMCache servers</span>
+</span><span id="line-11">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "nixl_store_dynamic", "backend": "HF3FS", "backend_params": {"file_path": "/3fs/stage/lmcache/l2", "use_direct_io": "false", "max_capacity_gb": "100"}, "shared": true}'</span>
+</span><span id="line-12">
+</span><span id="line-13"><span class="c1"># Shard data files across a two-level subdirectory tree</span>
+</span><span id="line-14">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "nixl_store_dynamic", "backend": "POSIX", "backend_params": {"file_path": "/data/lmcache/l2", "use_direct_io": "false", "max_capacity_gb": "10", "shard_dirs": "true"}}'</span>
 </span></code></pre></div>
 </div>
 <p><strong>持久化 / 二级查找行为:</strong></p>
 <ul class="simple">
-<li><p>在 <strong>关闭</strong> 时，适配器默认将数据文件保留在磁盘上（<code class="docutils literal notranslate"><span class="pre">persist_enabled</span></code> 默认为 <code class="docutils literal notranslate"><span class="pre">true</span></code>）。如果明确设置为 <code class="docutils literal notranslate"><span class="pre">false</span></code>，则所有数据文件将被删除，以避免孤立存储。</p></li>
+<li><p>On <strong>shutdown</strong>, the adapter keeps data files on disk by default
+(<code class="docutils literal notranslate"><span class="pre">persist_enabled</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">true</span></code>). If explicitly set to
+<code class="docutils literal notranslate"><span class="pre">false</span></code>, indexed data files are deleted to avoid orphaned storage.
+Unless <code class="docutils literal notranslate"><span class="pre">shared</span></code> is set, shutdown also deletes leftover <code class="docutils literal notranslate"><span class="pre">*.tmp.*</span></code>
+files from stores that crashed before their rename.</p></li>
 <li><p>在 <strong>启动</strong> 时，内存索引为空。每次查找未命中都会回退到磁盘上的二级查找：若对应的确定性文件存在，则视为命中，并根据文件大小惰性填充内存索引。</p></li>
 </ul>
 </section>
