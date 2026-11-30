@@ -303,11 +303,19 @@
 <div id="content" role="main">
 <section id="s3">
 <h1>S3<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#s3"><span>#</span></a></h1>
-<p>一个 L2 适配器，使用 AWS 通用运行时 (CRT) 将 KV cache 对象存储为 S3 对象。支持 AWS S3、S3 Express One Zone 以及任何兼容 S3 的端点（MinIO、Ceph RGW 等）。</p>
+<p>An L2 adapter that stores KV cache objects as S3 objects using the AWS
+Common Runtime (CRT).  Works with AWS S3, S3 Express One Zone, and any
+S3-compatible endpoint (for example, Backblaze B2, Ceph RGW, Cloudflare R2,
+or MinIO) that accepts virtual-hosted style requests.</p>
 <p><strong>必填字段：</strong></p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">s3_endpoint</span></code>: 存储桶 URL -- 可以是 <code class="docutils literal notranslate"><span class="pre">"s3://&lt;bucket&gt;"</span></code> 或纯主机名形式（用于非 AWS 端点）。</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">s3_region</span></code>: AWS 区域字符串（例如 <code class="docutils literal notranslate"><span class="pre">"us-west-2"</span></code>）。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">s3_endpoint</span></code>: Virtual-hosted bucket host -- either
+<code class="docutils literal notranslate"><span class="pre">"s3://&lt;bucket&gt;.&lt;host&gt;"</span></code> or the bare <code class="docutils literal notranslate"><span class="pre">"&lt;bucket&gt;.&lt;host&gt;"</span></code> form (e.g.
+<code class="docutils literal notranslate"><span class="pre">"s3://my-bucket.s3.us-west-2.amazonaws.com"</span></code>).  The value is sent as the
+<code class="docutils literal notranslate"><span class="pre">Host</span></code> header of every request, so it must include the bucket name;
+path-style addressing (bucket in the URL path) is not supported.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">s3_region</span></code>: Region used for SigV4 signing (e.g. <code class="docutils literal notranslate"><span class="pre">"us-west-2"</span></code>).  For
+an S3-compatible service, use the region of its endpoint.</p></li>
 </ul>
 <p><strong>可选字段：</strong></p>
 <ul class="simple">
@@ -327,13 +335,17 @@ whose <code class="docutils literal notranslate"><span class="pre">estimate_seri
 therefore miss on every load through this adapter.</p>
 <p><strong>配置示例：</strong></p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="c1"># AWS S3 with default credentials</span>
-</span><span id="line-2">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "s3", "s3_endpoint": "s3://my-bucket", "s3_region": "us-west-2"}'</span>
+</span><span id="line-2">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "s3", "s3_endpoint": "s3://my-bucket.s3.us-west-2.amazonaws.com", "s3_region": "us-west-2"}'</span>
 </span><span id="line-3">
 </span><span id="line-4"><span class="c1"># Static credentials, HTTP/2 disabled</span>
-</span><span id="line-5">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "s3", "s3_endpoint": "s3://my-bucket", "s3_region": "us-west-2", "s3_prefer_http2": false, "aws_access_key_id": "AKIA...", "aws_secret_access_key": "..."}'</span>
+</span><span id="line-5">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "s3", "s3_endpoint": "s3://my-bucket.s3.us-west-2.amazonaws.com", "s3_region": "us-west-2", "s3_prefer_http2": false, "aws_access_key_id": "AKIA...", "aws_secret_access_key": "..."}'</span>
 </span><span id="line-6">
-</span><span id="line-7"><span class="c1"># Local MinIO over plain HTTP</span>
-</span><span id="line-8">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "s3", "s3_endpoint": "minio.local:9000", "s3_region": "us-east-1", "disable_tls": true, "aws_access_key_id": "minio", "aws_secret_access_key": "minio123"}'</span>
+</span><span id="line-7"><span class="c1"># S3-compatible service over HTTPS (placeholder endpoint and region)</span>
+</span><span id="line-8">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "s3", "s3_endpoint": "s3://my-bucket.s3.example-region.example.com", "s3_region": "example-region", "aws_access_key_id": "&lt;access-key-id&gt;", "aws_secret_access_key": "&lt;secret-access-key&gt;"}'</span>
+</span><span id="line-9">
+</span><span id="line-10"><span class="c1"># Local MinIO over plain HTTP (MinIO must serve virtual-hosted requests,</span>
+</span><span id="line-11"><span class="c1"># i.e. MINIO_DOMAIN is set and &lt;bucket&gt;.minio.local resolves to it)</span>
+</span><span id="line-12">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "s3", "s3_endpoint": "my-bucket.minio.local:9000", "s3_region": "us-east-1", "disable_tls": true, "aws_access_key_id": "minio", "aws_secret_access_key": "minio123"}'</span>
 </span></code></pre></div>
 </div>
 </section>
