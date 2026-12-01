@@ -306,11 +306,12 @@
 engine. The in-tree device package
 (<code class="docutils literal notranslate"><span class="pre">lmcache/v1/platform/devices/npu</span></code>) implements the community <code class="docutils literal notranslate"><span class="pre">DeviceSpec</span></code>
 and <code class="docutils literal notranslate"><span class="pre">DeviceOps</span></code> interfaces, the per-layer IPC wrapper, event IPC, cache
-context, and host-memory pinning. Compiled NPU kernels and transfer
-optimizations live in the external
+context, and host-memory pinning, and the multiprocess (MP) block-transfer
+kernel is built in-tree as <code class="docutils literal notranslate"><span class="pre">lmcache.npu_ops</span></code>. The in-process kernels and
+the HCCL/HIXL transfer channels live in the external
 <a class="reference external" href="https://github.com/LMCache/LMCache-Ascend">LMCache-Ascend</a> plugin
-(<code class="docutils literal notranslate"><span class="pre">lmcache_ascend</span></code>); the in-tree backend binds them through
-<code class="docutils literal notranslate"><span class="pre">lmcache_ascend.ops</span></code>.</p>
+(<code class="docutils literal notranslate"><span class="pre">lmcache_ascend</span></code>), which LMCache also imports as an optional activation
+hook for hardware-specific patches.</p>
 <p>NPU supports both multiprocess (MP) transfer modes and, unlike the
 engine-driven backends, defaults to <strong>LMCache-driven</strong> transfer. That default
 is required for multi-plane MLA/DSA models such as DeepSeek-V4.</p>
@@ -325,6 +326,7 @@ connector is out of scope.</p>
 supported, and Atlas 300I Duo is not supported.</p>
 <ul class="simple">
 <li><p>CANN Toolkit &gt;= 8.5.0 and Ascend driver &gt;= 25.5.</p></li>
+<li><p>CMake &gt;= 3.17, which builds <code class="docutils literal notranslate"><span class="pre">lmcache.npu_ops</span></code> from source.</p></li>
 <li><p>Python &gt;= 3.10 (LMCache-Ascend supports 3.10-3.12).</p></li>
 <li><p>PyTorch &gt;= 2.8.0 with the <code class="docutils literal notranslate"><span class="pre">torch_npu</span></code> package.</p></li>
 <li><p>vLLM and vLLM-Ascend &gt;= 0.23.0.</p></li>
@@ -375,10 +377,18 @@ LMCache-Ascend release pairs with the LMCache release of the same version
 the in-process connector, so do not install the LMCache release used by
 <code class="docutils literal notranslate"><span class="pre">LMCacheAscendConnectorV1Dynamic</span></code> (LMCache 0.4.5) in the same environment.</p>
 <p>Verify the installation:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import lmcache_ascend"</span>
-</span><span id="line-2">lmcache<span class="w"> </span>server<span class="w"> </span>--help<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>supported-transfer-mode
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import lmcache.npu_ops"</span><span class="w">   </span><span class="c1"># MP kernel, built in-tree</span>
+</span><span id="line-2">python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import lmcache_ascend"</span>
+</span><span id="line-3">lmcache<span class="w"> </span>server<span class="w"> </span>--help<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>supported-transfer-mode
 </span></code></pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">lmcache.npu_ops</span></code> is built when the LMCache install finds the CANN toolkit
+and <code class="docutils literal notranslate"><span class="pre">torch_npu</span></code> and an NPU is visible (<code class="docutils literal notranslate"><span class="pre">npu-smi</span></code>). On a build host without
+the NPU driver, set <code class="docutils literal notranslate"><span class="pre">SOC_VERSION</span></code> (for example <code class="docutils literal notranslate"><span class="pre">Ascend910B3</span></code>) before
+installing LMCache; <code class="docutils literal notranslate"><span class="pre">BUILD_WITH_ASCEND=1</span></code> selects the build unconditionally.
+Build profiles are tried by name, so <code class="docutils literal notranslate"><span class="pre">ascend</span></code> is checked before <code class="docutils literal notranslate"><span class="pre">cuda</span></code>:
+on a host with both an NPU and CUDA GPUs only the Ascend extension is built;
+set <code class="docutils literal notranslate"><span class="pre">BUILD_WITH_CUDA=1</span></code> to build the CUDA extension there instead.</p>
 <p>LMCache selects <code class="docutils literal notranslate"><span class="pre">npu</span></code> automatically when <code class="docutils literal notranslate"><span class="pre">torch.npu</span></code> reports an
 available device. To pin the backend, set:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nb">export</span><span class="w"> </span><span class="nv">LMCACHE_DEVICE_BACKEND</span><span class="o">=</span>npu
