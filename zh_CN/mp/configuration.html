@@ -332,12 +332,13 @@
 <li><p><a class="reference internal" href="#decode-context-parallelism-dcp" id="id20">Decode context parallelism (DCP)</a></p></li>
 <li><p><a class="reference internal" href="#model-revision" id="id21">Model revision</a></p></li>
 <li><p><a class="reference internal" href="#connector-extra-config-keys" id="id22">连接器 <code class="docutils literal notranslate"><span class="pre">extra_config</span></code> 键</a></p></li>
+<li><p><a class="reference internal" href="#request-snapshots" id="id23">Request snapshots</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#environment-variables" id="id23">环境变量</a></p></li>
-<li><p><a class="reference internal" href="#full-example" id="id24">完整示例</a></p></li>
-<li><p><a class="reference internal" href="#kv-event-registration" id="id25">KV-event registration</a></p></li>
-<li><p><a class="reference internal" href="#anonymous-usage-statistics" id="id26">匿名使用统计</a></p></li>
+<li><p><a class="reference internal" href="#environment-variables" id="id24">环境变量</a></p></li>
+<li><p><a class="reference internal" href="#full-example" id="id25">完整示例</a></p></li>
+<li><p><a class="reference internal" href="#kv-event-registration" id="id26">KV-event registration</a></p></li>
+<li><p><a class="reference internal" href="#anonymous-usage-statistics" id="id27">匿名使用统计</a></p></li>
 </ul>
 </nav>
 <section id="per-request-lmcache-configuration">
@@ -1537,6 +1538,14 @@ allowing L2-to-L1 KV staging to overlap with scheduler queue wait.
 Resumable requests are skipped because their token IDs may be incomplete
 at enqueue time.</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">lmcache.mp.request_snapshot</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p>Publish request snapshots. See <a class="reference internal" href="#mp-request-snapshot"><span class="std std-ref">Request snapshots</span></a>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">lmcache.mp.request_snapshot_interval_ms</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+<td><p>Minimum interval in ms (nonnegative integer); <code class="docutils literal notranslate"><span class="pre">0</span></code> reports every step.</p></td>
+</tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">lmcache.mp.autostart</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
 <td><p>Whether vLLM worker 0 should start a local <code class="docutils literal notranslate"><span class="pre">lmcache</span> <span class="pre">server</span></code> process
@@ -1698,9 +1707,30 @@ auto-start disabled in vLLM:</p>
 </span></code></pre></div>
 </div>
 </section>
+<section id="request-snapshots">
+<span id="mp-request-snapshot"></span><h3><a class="toc-backref" href="#id23" role="doc-backlink">Request snapshots</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#request-snapshots" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#request-snapshots'"><span>#</span></a></h3>
+<p>Snapshots are disabled by default. Enable them with a 100 ms reporting interval:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">vllm<span class="w"> </span>serve<span class="w"> </span>meta-llama/Llama-3.1-8B-Instruct<span class="w"> </span><span class="se">\</span>
+</span><span id="line-2"><span class="w">    </span>--kv-transfer-config<span class="w"> </span><span class="se">\</span>
+</span><span id="line-3"><span class="w">    </span><span class="s1">'{"kv_connector": "LMCacheMPConnector", "kv_role": "kv_both", "kv_connector_extra_config": {"lmcache.mp.request_snapshot": true, "lmcache.mp.request_snapshot_interval_ms": 100}}'</span>
+</span></code></pre></div>
+</div>
+<p>Each snapshot reports request IDs, tokens, priority, arrival time, and status.
+Reporting is independent of eager prefetch and does not change scheduling or
+start cache transfers.</p>
+<p>Each scheduler step checks the interval before copying tokens. The first report
+and a transition to empty bypass the interval.</p>
+<p>Subscribe to <code class="docutils literal notranslate"><span class="pre">EventType.MP_REQUEST_SNAPSHOT</span></code> and read
+<code class="docutils literal notranslate"><span class="pre">event.metadata["snapshot"]</span></code> with server observability enabled
+(omit <code class="docutils literal notranslate"><span class="pre">--disable-observability</span></code>). Consumers must handle missed or stale
+snapshots; the server does not retain them.</p>
+<p>Reporting requires vLLM's <code class="docutils literal notranslate"><span class="pre">on_new_request</span></code> callback and a server supporting
+this RPC.
+See <code class="docutils literal notranslate"><span class="pre">docs/design/integration/vllm/request_snapshot.md</span></code> for the contract.</p>
+</section>
 </section>
 <section id="environment-variables">
-<h2><a class="toc-backref" href="#id23" role="doc-backlink">环境变量</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#environment-variables" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#environment-variables'"><span>#</span></a></h2>
+<h2><a class="toc-backref" href="#id24" role="doc-backlink">环境变量</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#environment-variables" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#environment-variables'"><span>#</span></a></h2>
 <table class="docutils align-default">
 <colgroup>
 <col style="width: 30.0%"/>
@@ -1735,7 +1765,7 @@ Does not change the HTTP server's own log lines; use
 </table>
 </section>
 <section id="full-example">
-<h2><a class="toc-backref" href="#id24" role="doc-backlink">完整示例</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#full-example" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#full-example'"><span>#</span></a></h2>
+<h2><a class="toc-backref" href="#id25" role="doc-backlink">完整示例</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#full-example" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#full-example'"><span>#</span></a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>server<span class="w"> </span><span class="se">\</span>
 </span><span id="line-2"><span class="w">    </span>--host<span class="w"> </span><span class="m">0</span>.0.0.0<span class="w"> </span><span class="se">\</span>
 </span><span id="line-3"><span class="w">    </span>--port<span class="w"> </span><span class="m">6555</span><span class="w"> </span><span class="se">\</span>
@@ -1770,7 +1800,7 @@ Does not change the HTTP server's own log lines; use
 </div>
 </section>
 <section id="kv-event-registration">
-<h2><a class="toc-backref" href="#id25" role="doc-backlink">KV-event registration</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#kv-event-registration" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#kv-event-registration'"><span>#</span></a></h2>
+<h2><a class="toc-backref" href="#id26" role="doc-backlink">KV-event registration</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#kv-event-registration" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#kv-event-registration'"><span>#</span></a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">register_kv_cache</span></code> takes a required final <code class="docutils literal notranslate"><span class="pre">event_profile</span></code> argument and
 returns the profile recorded for the registration. Every current integration
 passes <code class="docutils literal notranslate"><span class="pre">None</span></code>; caching and router-visible events are unchanged. There is no
@@ -1809,7 +1839,7 @@ profile, and native event records remain later steps of
 <a class="reference external" href="https://github.com/LMCache/LMCache/issues/5932">issue #5932</a>.</p>
 </section>
 <section id="anonymous-usage-statistics">
-<h2><a class="toc-backref" href="#id26" role="doc-backlink">匿名使用统计</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#anonymous-usage-statistics" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#anonymous-usage-statistics'"><span>#</span></a></h2>
+<h2><a class="toc-backref" href="#id27" role="doc-backlink">匿名使用统计</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#anonymous-usage-statistics" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#anonymous-usage-statistics'"><span>#</span></a></h2>
 <p>MP 服务器报告匿名使用统计信息：在启动时进行一次环境/配置快照，并每 <code class="docutils literal notranslate"><span class="pre">LMCACHE_USAGE_TRACK_INTERVAL</span></code> 秒报告一次间隔计数器（检索/存储的令牌、存储的字节、正常运行时间）。绝不会发送提示、密钥、KV Cache 数据、模型名称或 <code class="docutils literal notranslate"><span class="pre">--instance-id</span></code>，并且报告绝不会影响服务。可以通过 <code class="docutils literal notranslate"><span class="pre">LMCACHE_TRACK_USAGE=false</span></code> 或 <code class="docutils literal notranslate"><span class="pre">DO_NOT_TRACK=1</span></code> 选择退出；有关详细信息，请参见 <a class="reference internal" href="../developer_guide/usage/usage_stats_collection.html#usage-stats-collection"><span class="std std-ref">使用统计收集</span></a>。</p>
 </section>
 </section>
@@ -1858,6 +1888,7 @@ profile, and native event records remain later steps of
 <li><a :data-current="activeSection === '#decode-context-parallelism-dcp'" class="reference internal" href="#decode-context-parallelism-dcp">Decode context parallelism (DCP)</a></li>
 <li><a :data-current="activeSection === '#model-revision'" class="reference internal" href="#model-revision">Model revision</a></li>
 <li><a :data-current="activeSection === '#connector-extra-config-keys'" class="reference internal" href="#connector-extra-config-keys">连接器 <code class="docutils literal notranslate"><span class="pre">extra_config</span></code> 键</a></li>
+<li><a :data-current="activeSection === '#request-snapshots'" class="reference internal" href="#request-snapshots">Request snapshots</a></li>
 </ul>
 </li>
 <li><a :data-current="activeSection === '#environment-variables'" class="reference internal" href="#environment-variables">环境变量</a></li>
