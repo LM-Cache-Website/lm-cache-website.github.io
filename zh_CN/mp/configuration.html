@@ -315,7 +315,7 @@
 <li><p><a class="reference internal" href="#device-dax-cxl-l1" id="id9">Device-DAX / CXL L1</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#locked-l1-on-rocm-and-xpu" id="id10">Locked L1 on ROCm and XPU</a></p></li>
+<li><p><a class="reference internal" href="#locked-l1-on-rocm" id="id10">Locked L1 on ROCm</a></p></li>
 <li><p><a class="reference internal" href="#gds-l1-tier" id="id11">GDS L1 层</a></p></li>
 <li><p><a class="reference internal" href="#l1-manager-ttls" id="id12">L1 管理器 TTLs</a></p></li>
 <li><p><a class="reference internal" href="#eviction-policy" id="id13">逐出策略</a></p></li>
@@ -876,8 +876,8 @@ multiples of the device alignment.
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-mlock</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
-<td><p>ROCm and XPU only. <code class="docutils literal notranslate"><span class="pre">mlock</span></code> the DRAM L1 so memory compaction cannot
-migrate it. See <em>Locked L1 on ROCm and XPU</em> below. <code class="docutils literal notranslate"><span class="pre">--l1-manager</span></code> key: <code class="docutils literal notranslate"><span class="pre">mlock</span></code>.</p></td>
+<td><p>ROCm only. <code class="docutils literal notranslate"><span class="pre">mlock</span></code> the DRAM L1 so memory compaction cannot migrate
+it. See <em>Locked L1 on ROCm</em> below. <code class="docutils literal notranslate"><span class="pre">--l1-manager</span></code> key: <code class="docutils literal notranslate"><span class="pre">mlock</span></code>.</p></td>
 </tr>
 </tbody>
 </table>
@@ -941,22 +941,13 @@ combined with it. For a persistent Device-DAX tier use the L2 adapter in
 <a class="reference internal" href="l2_storage/dax.html"><span class="doc">DAX</span></a>.</p>
 </section>
 </section>
-<section id="locked-l1-on-rocm-and-xpu">
-<h2><a class="toc-backref" href="#id10" role="doc-backlink">Locked L1 on ROCm and XPU</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#locked-l1-on-rocm-and-xpu" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#locked-l1-on-rocm-and-xpu'"><span>#</span></a></h2>
+<section id="locked-l1-on-rocm">
+<h2><a class="toc-backref" href="#id10" role="doc-backlink">Locked L1 on ROCm</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#locked-l1-on-rocm" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#locked-l1-on-rocm'"><span>#</span></a></h2>
 <p>On ROCm, <code class="docutils literal notranslate"><span class="pre">hipHostRegister</span></code> does not page-lock memory: when the kernel
 migrates a registered L1 page (memory compaction), the driver evicts all GPU
 queues of the server until the mapping is restored, which stalls transfers for
-seconds.</p>
-<p>On XPU with the Linux <code class="docutils literal notranslate"><span class="pre">xe</span></code> driver, registered host memory is a userptr whose
-pages also stay movable. In the engine-driven SHM transfer mode every vLLM
-worker registers the whole SHM L1 pool. When compaction migrates one of its
-pages, <code class="docutils literal notranslate"><span class="pre">xe</span></code> has to re-map the whole registration; for a large L1 more pages
-move before that finishes, the driver gives up (<code class="docutils literal notranslate"><span class="pre">VM</span> <span class="pre">worker</span> <span class="pre">error:</span> <span class="pre">-16</span></code> in
-<code class="docutils literal notranslate"><span class="pre">dmesg</span></code>) and the worker fails with <code class="docutils literal notranslate"><span class="pre">UR_RESULT_ERROR_DEVICE_LOST</span></code>. Locking
-the pool in the server also protects these worker registrations, because the
-pages themselves are locked. <code class="docutils literal notranslate"><span class="pre">--l1-mlock</span></code> keeps the existing L1 backing
-(anonymous memory, or POSIX shared memory in SHM mode) and only locks it;
-O_DIRECT, RDMA registration and memory-cgroup accounting are unchanged.
+seconds. <code class="docutils literal notranslate"><span class="pre">--l1-mlock</span></code> keeps the L1 as ordinary anonymous memory (O_DIRECT,
+RDMA registration and memory-cgroup accounting are unchanged) and locks it.
 Requirements, checked at startup:</p>
 <ul class="simple">
 <li><p>the node sets <code class="docutils literal notranslate"><span class="pre">sysctl</span> <span class="pre">-w</span> <span class="pre">vm.compact_unevictable_allowed=0</span></code>; otherwise
@@ -966,9 +957,8 @@ compaction still moves locked pages;</p></li>
 </ul>
 <p>Not covered: explicit page migration (<code class="docutils literal notranslate"><span class="pre">move_pages</span></code>, <code class="docutils literal notranslate"><span class="pre">migrate_pages</span></code>,
 NUMA balancing), khugepaged when transparent huge pages are <code class="docutils literal notranslate"><span class="pre">always</span></code>
-(use <code class="docutils literal notranslate"><span class="pre">madvise</span></code> or <code class="docutils literal notranslate"><span class="pre">never</span></code>), and other host memory that processes such
-as vLLM register themselves (their registrations of the locked L1 pool are
-covered). Device-DAX L1 is rejected.</p>
+(use <code class="docutils literal notranslate"><span class="pre">madvise</span></code> or <code class="docutils literal notranslate"><span class="pre">never</span></code>), and host memory registered by other
+processes such as vLLM. Device-DAX L1 is rejected.</p>
 </section>
 <section id="gds-l1-tier">
 <h2><a class="toc-backref" href="#id11" role="doc-backlink">GDS L1 层</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#gds-l1-tier" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#gds-l1-tier'"><span>#</span></a></h2>
@@ -1884,7 +1874,7 @@ profile, and native event records remain later steps of
 <li><a :data-current="activeSection === '#device-dax-cxl-l1'" class="reference internal" href="#device-dax-cxl-l1">Device-DAX / CXL L1</a></li>
 </ul>
 </li>
-<li><a :data-current="activeSection === '#locked-l1-on-rocm-and-xpu'" class="reference internal" href="#locked-l1-on-rocm-and-xpu">Locked L1 on ROCm and XPU</a></li>
+<li><a :data-current="activeSection === '#locked-l1-on-rocm'" class="reference internal" href="#locked-l1-on-rocm">Locked L1 on ROCm</a></li>
 <li><a :data-current="activeSection === '#gds-l1-tier'" class="reference internal" href="#gds-l1-tier">GDS L1 层</a></li>
 <li><a :data-current="activeSection === '#l1-manager-ttls'" class="reference internal" href="#l1-manager-ttls">L1 管理器 TTLs</a></li>
 <li><a :data-current="activeSection === '#eviction-policy'" class="reference internal" href="#eviction-policy">逐出策略</a></li>
