@@ -348,6 +348,46 @@ counterpart; use <code class="docutils literal notranslate"><span class="pre">gr
 </tbody>
 </table>
 </section>
+<section id="worker-set-cleanup">
+<h2>Worker-set cleanup<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#worker-set-cleanup" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#worker-set-cleanup'"><span>#</span></a></h2>
+<p>vLLM, SGLang and ATOM workers can share a <code class="docutils literal notranslate"><span class="pre">LMCACHE_WORKER_SET_ID</span></code> value
+to be cleaned up together. They send the ID on primary KV registration.
+TensorRT-LLM currently uses per-instance registration without a set ID. In vLLM, you can also set the ID in <code class="docutils literal notranslate"><span class="pre">kv_transfer_config</span></code>:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="p">{</span>
+</span><span id="line-2"><span class="w">  </span><span class="nt">"kv_connector_extra_config"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="line-3"><span class="w">    </span><span class="nt">"lmcache.mp.worker_set_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"worker-set-1"</span>
+</span><span id="line-4"><span class="w">  </span><span class="p">}</span>
+</span><span id="line-5"><span class="p">}</span>
+</span></code></pre></div>
+</div>
+<p>The connector value takes precedence over the environment variable. An explicit
+empty string leaves the worker outside any set.</p>
+<p>For example, set the following on the vLLM container to use its Pod UID:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nt">env</span><span class="p">:</span>
+</span><span id="line-2"><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LMCACHE_WORKER_SET_ID</span>
+</span><span id="line-3"><span class="w">    </span><span class="nt">valueFrom</span><span class="p">:</span>
+</span><span id="line-4"><span class="w">      </span><span class="nt">fieldRef</span><span class="p">:</span>
+</span><span id="line-5"><span class="w">        </span><span class="nt">fieldPath</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">metadata.uid</span>
+</span></code></pre></div>
+</div>
+<p>Query <code class="docutils literal notranslate"><span class="pre">ManagementService.ListWorkerSets</span></code> to discover the IDs currently
+registered on the server. After confirming all workers in a set have stopped,
+call the unregister RPC for the transfer mode with <code class="docutils literal notranslate"><span class="pre">worker_set_id</span></code>:</p>
+<ul class="simple">
+<li><p>LMCache-driven: <code class="docutils literal notranslate"><span class="pre">LMCacheDrivenService.UnregisterKvCache</span></code></p></li>
+<li><p>Engine-driven: <code class="docutils literal notranslate"><span class="pre">EngineDrivenService.UnregisterKvCacheEngineDrivenContext</span></code></p></li>
+</ul>
+<p>Supply either <code class="docutils literal notranslate"><span class="pre">instance_id</span></code> or a non-empty <code class="docutils literal notranslate"><span class="pre">worker_set_id</span></code>. Set cleanup acts
+on current primary KV registrations, and retrying an absent set is safe.
+Set cleanup releases primary KV registrations and their mirrored state.
+QStore rings have their own registrations and remain mapped until their own
+unregister or heartbeat reap. Container restarts within a surviving Pod
+continue to use the heartbeat reaper.</p>
+<p>The server trusts the caller to confirm worker exit. Unregistering a live set
+can interrupt in-flight transfers. On a shared server, enable request API key
+authentication and restrict access to the request port. Clients with access
+can list and unregister sets.</p>
+</section>
 <section id="grpc-implementation-and-schema-development">
 <h2>gRPC implementation and schema development<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#grpc-implementation-and-schema-development" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#grpc-implementation-and-schema-development'"><span>#</span></a></h2>
 <p>The gRPC client lives under <code class="docutils literal notranslate"><span class="pre">lmcache/v1/client/transport/grpc_impl</span></code> and the
@@ -530,6 +570,7 @@ unaffected – those still use <code class="docutils literal notranslate"><span 
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
 <li><a :data-current="activeSection === '#transport-schemes'" class="reference internal" href="#transport-schemes">Transport schemes</a></li>
+<li><a :data-current="activeSection === '#worker-set-cleanup'" class="reference internal" href="#worker-set-cleanup">Worker-set cleanup</a></li>
 <li><a :data-current="activeSection === '#grpc-implementation-and-schema-development'" class="reference internal" href="#grpc-implementation-and-schema-development">gRPC implementation and schema development</a></li>
 <li><a :data-current="activeSection === '#request-api-key-authentication'" class="reference internal" href="#request-api-key-authentication">Request API-key authentication</a></li>
 <li><a :data-current="activeSection === '#ipc-descriptor-compatibility'" class="reference internal" href="#ipc-descriptor-compatibility">IPC descriptor compatibility</a></li>
