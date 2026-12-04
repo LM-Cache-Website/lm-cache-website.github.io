@@ -827,6 +827,12 @@ If registration fails, the factory closes the context before propagating
 the error. Direct CUDA/MUSA context construction does not implicitly
 register with GDS; custom server factories using GDS must supply the adapter
 or invoke the registration hook before submitting transfers.</p>
+<p>The LMCache-driven transfer path also keeps one DMA context per transfer
+engine on the cache context; <code class="docutils literal notranslate"><span class="pre">register_kv_cache</span></code> builds them. A cache
+context’s <code class="docutils literal notranslate"><span class="pre">close</span></code> must call <code class="docutils literal notranslate"><span class="pre">self.close_dma_contexts()</span></code> before it
+releases the KV mappings. Optionally override <code class="docutils literal notranslate"><span class="pre">create_dma_stream(self)</span></code> to
+return a new stream on the device; an engine that wants a stream of its own
+asks for one there, and without the override it gets the context’s stream.</p>
 <p>Host-side pinning via <code class="docutils literal notranslate"><span class="pre">pin_memory_backend</span></code> is <em>optional</em> and only
 affects staging-buffer performance; it is not required to enable
 LMCache-driven mode.</p>
