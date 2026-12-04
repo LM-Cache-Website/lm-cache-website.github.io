@@ -335,23 +335,32 @@ forces it:</p>
 <h2>Running vLLM-RBLN with LMCache<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#running-vllm-rbln-with-lmcache" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#running-vllm-rbln-with-lmcache'"><span>#</span></a></h2>
 <p>As on GPUs, start an LMCache server and point vLLM-RBLN at it with
 <code class="docutils literal notranslate"><span class="pre">LMCacheMPConnector</span></code>. With <code class="docutils literal notranslate"><span class="pre">N</span></code> as the vLLM block size:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>server<span class="w"> </span>--port<span class="w"> </span><span class="m">6555</span><span class="w"> </span>--l1-size-gb<span class="w"> </span><span class="m">32</span><span class="w"> </span>--eviction-policy<span class="w"> </span>LRU<span class="w"> </span><span class="se">\</span>
-</span><span id="line-2"><span class="w">    </span>--chunk-size<span class="w"> </span>N<span class="w"> </span>--supported-transfer-mode<span class="w"> </span>engine_driven
-</span><span id="line-3">
-</span><span id="line-4">vllm<span class="w"> </span>serve<span class="w"> </span>&lt;model&gt;<span class="w"> </span><span class="se">\</span>
-</span><span id="line-5"><span class="w">    </span>--model-impl<span class="w"> </span>vllm<span class="w"> </span><span class="se">\</span>
-</span><span id="line-6"><span class="w">    </span>--block-size<span class="w"> </span>N<span class="w"> </span><span class="se">\</span>
-</span><span id="line-7"><span class="w">    </span>--kv-transfer-config<span class="w"> </span><span class="s1">'{</span>
-</span><span id="line-8"><span class="s1">        "kv_connector": "LMCacheMPConnector",</span>
-</span><span id="line-9"><span class="s1">        "kv_role": "kv_both",</span>
-</span><span id="line-10"><span class="s1">        "kv_connector_module_path": "lmcache.integration.vllm.lmcache_mp_connector",</span>
-</span><span id="line-11"><span class="s1">        "kv_connector_extra_config": {</span>
-</span><span id="line-12"><span class="s1">            "lmcache.mp.host": "grpc://127.0.0.1",</span>
-</span><span id="line-13"><span class="s1">            "lmcache.mp.port": 6555</span>
-</span><span id="line-14"><span class="s1">        }</span>
-</span><span id="line-15"><span class="s1">    }'</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>server<span class="w"> </span>--port<span class="w"> </span><span class="m">6555</span><span class="w"> </span>--l1-size-gb<span class="w"> </span><span class="m">8</span><span class="w"> </span>--eviction-policy<span class="w"> </span>LRU<span class="w"> </span><span class="se">\</span>
+</span><span id="line-2"><span class="w">    </span>--chunk-size<span class="w"> </span>N<span class="w"> </span>--supported-transfer-mode<span class="w"> </span>engine_driven<span class="w"> </span><span class="se">\</span>
+</span><span id="line-3"><span class="w">    </span>--shm-name<span class="w"> </span>lmcache-rbln
+</span><span id="line-4">
+</span><span id="line-5">vllm<span class="w"> </span>serve<span class="w"> </span>&lt;model&gt;<span class="w"> </span><span class="se">\</span>
+</span><span id="line-6"><span class="w">    </span>--model-impl<span class="w"> </span>vllm<span class="w"> </span><span class="se">\</span>
+</span><span id="line-7"><span class="w">    </span>--block-size<span class="w"> </span>N<span class="w"> </span><span class="se">\</span>
+</span><span id="line-8"><span class="w">    </span>--kv-transfer-config<span class="w"> </span><span class="s1">'{</span>
+</span><span id="line-9"><span class="s1">        "kv_connector": "LMCacheMPConnector",</span>
+</span><span id="line-10"><span class="s1">        "kv_role": "kv_both",</span>
+</span><span id="line-11"><span class="s1">        "kv_connector_module_path": "lmcache.integration.vllm.lmcache_mp_connector",</span>
+</span><span id="line-12"><span class="s1">        "kv_connector_extra_config": {</span>
+</span><span id="line-13"><span class="s1">            "lmcache.mp.host": "grpc://127.0.0.1",</span>
+</span><span id="line-14"><span class="s1">            "lmcache.mp.port": 6555</span>
+</span><span id="line-15"><span class="s1">        }</span>
+</span><span id="line-16"><span class="s1">    }'</span>
 </span></code></pre></div>
 </div>
+<p>With <code class="docutils literal notranslate"><span class="pre">--shm-name</span></code>, the worker registers its mapping of the server’s pool
+with its NPU. Today only MLA models use the registration: their chunks copy
+directly between the NPU and the pool. HND models still copy through a host
+staging buffer, so their transfers stay the same with <code class="docutils literal notranslate"><span class="pre">--shm-name</span></code>.
+Registration needs torch-rbln 0.12.1a0 or later; on an older release the
+worker logs a warning to upgrade and keeps using the pool unregistered. The
+pool must fit the device’s host registration budget (16 GiB for a pool on
+ordinary 4 KiB pages).</p>
 <p>Three settings are specific to RBLN:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">--supported-transfer-mode</span> <span class="pre">engine_driven</span></code> on the server. The server
