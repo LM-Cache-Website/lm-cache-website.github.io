@@ -401,9 +401,8 @@ eager-prefetch lookups, which run before vLLM checks its prefix cache.</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--transport</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">grpc</span></code></p></td>
-<td><p>Request transport exposed by the server. Choices: <code class="docutils literal notranslate"><span class="pre">grpc</span></code> or <code class="docutils literal notranslate"><span class="pre">zmq</span></code>.
-<code class="docutils literal notranslate"><span class="pre">zmq</span></code> is deprecated and will be removed in a future release; see
-<a class="reference internal" href="request_transport.html#mp-migrating-from-zmq"><span class="std std-ref">Migrating from ZMQ</span></a>.</p></td>
+<td><p>Request transport exposed by the server. See
+<a class="reference internal" href="request_transport.html"><span class="doc">Request Transport</span></a>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--instance-id</span></code></p></td>
 <td><p>(未设置，默认 UUID v4)</p></td>
@@ -537,7 +536,7 @@ disabled.  Mutually exclusive with <code class="docutils literal notranslate"><s
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--kv-event-log-size</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">32768</span></code></p></td>
 <td><p>CPU store-completion and eviction records retained for subscriptions
-and reconnects. The scheduler receives pushes over ZMQ or gRPC and republishes
+and reconnects. The scheduler receives pushes over gRPC and republishes
 them as KV events. <code class="docutils literal notranslate"><span class="pre">0</span></code> disables the channel. The channel requires
 the observability event bus, which <code class="docutils literal notranslate"><span class="pre">--disable-observability</span></code> turns
 off. When vLLM KV events are enabled, its scheduler subscribes to every
@@ -1318,10 +1317,8 @@ logged at INFO.</p></td>
 <section id="vllm-client-configuration">
 <h2><a class="toc-backref" href="#id18" role="doc-backlink">vLLM 客户端配置</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#vllm-client-configuration" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#vllm-client-configuration'"><span>#</span></a></h2>
 <p>On the vLLM side, specify the LMCache server host and port via the
-<code class="docutils literal notranslate"><span class="pre">kv_connector_extra_config</span></code> parameter. The URL scheme selects the request
-transport: use <code class="docutils literal notranslate"><span class="pre">grpc://</span></code> for gRPC (the default) or <code class="docutils literal notranslate"><span class="pre">tcp://</span></code> for ZMQ,
-matching the server's <code class="docutils literal notranslate"><span class="pre">--transport</span></code> setting. A bare host is accepted and
-normalized to <code class="docutils literal notranslate"><span class="pre">grpc://</span></code>; <code class="docutils literal notranslate"><span class="pre">tcp://</span></code> keeps working until ZMQ is removed:</p>
+<code class="docutils literal notranslate"><span class="pre">kv_connector_extra_config</span></code> parameter. Use a gRPC listener with a bare host
+or <code class="docutils literal notranslate"><span class="pre">grpc://</span></code>:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">vllm<span class="w"> </span>serve<span class="w"> </span>Qwen/Qwen3-14B<span class="w"> </span><span class="se">\</span>
 </span><span id="line-2"><span class="w">    </span>--kv-transfer-config<span class="w"> </span><span class="se">\</span>
 </span><span id="line-3"><span class="w">    </span><span class="s1">'{"kv_connector":"LMCacheMPConnector", "kv_role":"kv_both", "kv_connector_extra_config": {"lmcache.mp.host": "127.0.0.1", "lmcache.mp.port": 6000}}'</span>
@@ -1506,9 +1503,9 @@ locally-assigned server.</p></td>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">lmcache.mp.host</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">grpc://localhost</span></code></p></td>
 <td><p>Single-server deployment: request transport and host of the LMCache MP
-server. Use <code class="docutils literal notranslate"><span class="pre">grpc://</span></code> for gRPC (default) or <code class="docutils literal notranslate"><span class="pre">tcp://</span></code> for ZMQ. A
-bare <code class="docutils literal notranslate"><span class="pre">localhost</span></code> / <code class="docutils literal notranslate"><span class="pre">127.0.0.1</span></code> is normalized to <code class="docutils literal notranslate"><span class="pre">grpc://</span></code> by the
-connector. Ignored when <code class="docutils literal notranslate"><span class="pre">lmcache.mp.server_urls</span></code> is set.</p></td>
+server. A bare <code class="docutils literal notranslate"><span class="pre">localhost</span></code> / <code class="docutils literal notranslate"><span class="pre">127.0.0.1</span></code> is normalized to
+<code class="docutils literal notranslate"><span class="pre">grpc://</span></code> by the connector, and <code class="docutils literal notranslate"><span class="pre">tcp://</span></code> is accepted as an alias for
+<code class="docutils literal notranslate"><span class="pre">grpc://</span></code>. Ignored when <code class="docutils literal notranslate"><span class="pre">lmcache.mp.server_urls</span></code> is set.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">lmcache.mp.port</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">5555</span></code></p></td>
@@ -1565,11 +1562,7 @@ at enqueue time.</p></td>
 <td><p>Whether vLLM worker 0 should start a local <code class="docutils literal notranslate"><span class="pre">lmcache</span> <span class="pre">server</span></code> process
 before workers connect to it. Other local workers wait for the server to
 become reachable. Only <code class="docutils literal notranslate"><span class="pre">localhost</span></code> and <code class="docutils literal notranslate"><span class="pre">127.0.0.1</span></code> are supported.
-The URL scheme picks the server transport: <code class="docutils literal notranslate"><span class="pre">grpc://</span></code> or a host
-without a scheme starts a gRPC server, and <code class="docutils literal notranslate"><span class="pre">tcp://</span></code> starts a
-deprecated ZMQ server.
-IPv6 endpoints, including <code class="docutils literal notranslate"><span class="pre">::1</span></code>, raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> before startup
-for either transport.
+IPv6 endpoints, including <code class="docutils literal notranslate"><span class="pre">::1</span></code>, raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> before startup.
 Auto-start supports exactly one server endpoint; configuring
 multiple <code class="docutils literal notranslate"><span class="pre">lmcache.mp.server_urls</span></code> raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> during
 connector initialization.
@@ -1829,23 +1822,17 @@ context, layout or liveness state changes, the server validates:</p>
 including whether a profile is present;</p></li>
 <li><p>no model/world change for an existing instance when a profile is involved.</p></li>
 </ul>
-<p>A rejection raises <code class="docutils literal notranslate"><span class="pre">MPRequestError</span></code> with the server's reason. Its code is
-<code class="docutils literal notranslate"><span class="pre">INVALID_ARGUMENT</span></code> on gRPC and <code class="docutils literal notranslate"><span class="pre">invalid_argument</span></code> on ZMQ; ZMQ details also
-include the operation name. Transport failures keep their existing behavior:
-gRPC raises <code class="docutils literal notranslate"><span class="pre">MPServerUnavailableError</span></code>, while a ZMQ wait can expire with
-<code class="docutils literal notranslate"><span class="pre">LMCacheTimeoutError</span></code>.</p>
+<p>A rejection raises <code class="docutils literal notranslate"><span class="pre">MPRequestError</span></code> with <code class="docutils literal notranslate"><span class="pre">INVALID_ARGUMENT</span></code> and the
+server's reason. A transport disconnect raises <code class="docutils literal notranslate"><span class="pre">MPServerUnavailableError</span></code>,
+and a caller wait timeout raises <code class="docutils literal notranslate"><span class="pre">LMCacheTimeoutError</span></code>.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">None</span></code>, gRPC's optional request field is absent and the response is
-empty, preserving both byte strings. ZMQ registration always includes one
-additional payload frame, so behavior is identical but request bytes are not.
-Its <code class="docutils literal notranslate"><span class="pre">None</span></code> success reply still contains no payload frame. QStore's request
-and response bytes are unchanged.</p>
+empty, preserving both byte strings. QStore's request and response bytes are
+unchanged.</p>
 <ul class="simple">
-<li><p>An older gRPC worker can register with a newer server: absence means <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
-<li><p>A newer gRPC worker can register with an older server, but its returned
+<li><p>Over gRPC, an older worker can register with a newer server: absence means
+<code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
+<li><p>Over gRPC, a newer worker can register with an older server, but its returned
 profile is absent. A future profile sender must compare the returned value.</p></li>
-<li><p>An older ZMQ worker receives an explicit payload-count rejection from a
-newer server. A newer worker calling an older server times out because that
-server cannot answer the longer request. Upgrade ZMQ deployments together.</p></li>
 </ul>
 <p>There is no handshake or fallback. Profiles live until unregister, reap or
 shutdown. STORE bindings, the first integration sending and checking a
