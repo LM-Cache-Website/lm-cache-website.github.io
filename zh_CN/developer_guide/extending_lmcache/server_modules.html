@@ -315,12 +315,12 @@ site-local observability/control modules that reuse LMCache's shared
 <code class="docutils literal notranslate"><span class="pre">MPCacheServerContext</span></code>.</p>
 <p>For new extension protocols, prefer a transport-specific service when the
 extension owns a real client protocol. A plugin can register its own generated
-gRPC service or its own ZMQ service during LMCache server startup, while the
-same module also provides status, cleanup, and shared
+gRPC service during LMCache server startup, while the same module also provides
+status, cleanup, and shared
 <code class="docutils literal notranslate"><span class="pre">MPCacheServerContext</span></code> access.</p>
 <p>For small control-plane calls that do not need a first-class service, plugins
 may use the stable <code class="docutils literal notranslate"><span class="pre">SERVER_MODULE_CALL</span></code> envelope. The core wire contract
-stays fixed across transports:</p>
+stays fixed:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">method</span></code> is a namespaced string such as <code class="docutils literal notranslate"><span class="pre">"my_package.echo"</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">payload</span></code> is plugin-owned request bytes.</p></li>
@@ -330,7 +330,7 @@ and a human-readable <code class="docutils literal notranslate"><span class="pre
 <p>This gives out-of-tree packages a lightweight fallback namespace without
 appending a new <code class="docutils literal notranslate"><span class="pre">RequestType</span></code> enum value or generated gRPC method for every
 plugin feature. If a feature needs a high-throughput or strongly typed API,
-register a package-owned gRPC/ZMQ service. If every LMCache client should know
+register a package-owned gRPC service. If every LMCache client should know
 about the API, add that request type, payload, response, and gRPC schema to
 LMCache core instead.</p>
 </section>
@@ -473,10 +473,9 @@ either kind, startup fails.</p>
 </section>
 <section id="transport-specific-services">
 <h2>Transport-specific services<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#transport-specific-services" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#transport-specific-services'"><span>#</span></a></h2>
-<p>When an extension owns its protocol, expose the registrar matching the
-configured transport as a method on the module. LMCache calls it before the
-request server starts.</p>
-<p>For gRPC, register generated services against the concrete <code class="docutils literal notranslate"><span class="pre">grpc.Server</span></code>:</p>
+<p>When an extension owns its protocol, expose <code class="docutils literal notranslate"><span class="pre">register_grpc_services</span></code> on the
+module and register generated services against the concrete <code class="docutils literal notranslate"><span class="pre">grpc.Server</span></code>.
+LMCache calls it before the request server starts:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="kn">from</span><span class="w"> </span><span class="nn">my_package.protos</span><span class="w"> </span><span class="kn">import</span> <span class="n">echo_pb2_grpc</span>
 </span><span id="line-2">
 </span><span id="line-3">
@@ -493,27 +492,6 @@ request server starts.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">--grpc-server-mode</span> <span class="pre">native</span></code> the server is still a <code class="docutils literal notranslate"><span class="pre">grpc.Server</span></code>, but
 it sits behind the native front on a private Unix socket: <code class="docutils literal notranslate"><span class="pre">context.peer()</span></code>
 in its handlers is that socket, not the client.</p>
-<p>For the deprecated ZMQ transport, register or start a package-owned ZMQ
-service against the concrete <code class="docutils literal notranslate"><span class="pre">MessageQueueServer</span></code>:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="k">class</span><span class="w"> </span><span class="nc">MyServerModule</span><span class="p">(</span><span class="n">DiscoverableModule</span><span class="p">):</span>
-</span><span id="line-2">    <span class="c1"># regular module contract omitted</span>
-</span><span id="line-3">
-</span><span id="line-4">    <span class="k">def</span><span class="w"> </span><span class="nf">register_zmq_services</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">server</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-5">        <span class="bp">self</span><span class="o">.</span><span class="n">echo_service</span> <span class="o">=</span> <span class="n">MyZmqEchoService</span><span class="p">(</span>
-</span><span id="line-6">            <span class="n">context</span><span class="o">=</span><span class="n">server</span><span class="o">.</span><span class="n">ctx</span><span class="p">,</span>
-</span><span id="line-7">            <span class="n">bind_url</span><span class="o">=</span><span class="s2">"tcp://127.0.0.1:6001"</span><span class="p">,</span>
-</span><span id="line-8">        <span class="p">)</span>
-</span><span id="line-9">        <span class="bp">self</span><span class="o">.</span><span class="n">echo_service</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-</span></code></pre></div>
-</div>
-<p><code class="docutils literal notranslate"><span class="pre">register_zmq_services</span></code> is deprecated together with ZMQ. A module that
-implements only <code class="docutils literal notranslate"><span class="pre">register_zmq_services</span></code> exposes no services on a gRPC server,
-which is the default; the server logs a warning at startup.</p>
-<p>If a ZMQ registrar starts a sidecar socket, the module's <code class="docutils literal notranslate"><span class="pre">close()</span></code> method
-must stop that sidecar. Do not use
-<code class="docutils literal notranslate"><span class="pre">register_zmq_services</span></code> to add <code class="docutils literal notranslate"><span class="pre">HandlerType.BLOCKING</span></code> handlers to the core
-<code class="docutils literal notranslate"><span class="pre">MessageQueueServer</span></code> unless the registrar also assigns an executor with
-<code class="docutils literal notranslate"><span class="pre">add_normal_thread_pool</span></code> or <code class="docutils literal notranslate"><span class="pre">add_affinity_thread_pool</span></code> before startup.</p>
 </section>
 <section id="envelope-client-calls">
 <h2>Envelope client calls<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#envelope-client-calls" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#envelope-client-calls'"><span>#</span></a></h2>
@@ -564,7 +542,7 @@ while later layers are still being loaded. Once per engine instance, a unary
 call sets up a pool of device events. Each retrieve is then one affinity call,
 so it never runs at the same time as the client's other store and retrieve
 requests. Progress frames travel on a channel the plug-in owns, such as a
-ZMQ PUB socket it binds itself:</p>
+socket it binds itself:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">vLLM worker (layer-wise connector)        LMCache MP server
 </span><span id="line-2">==================================        ==================================
 </span><span id="line-3">
