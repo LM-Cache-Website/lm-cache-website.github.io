@@ -338,7 +338,9 @@ and store the edited KV back. The SDK also provides a batched-stream API to
 prefill, modify, and store the cache back before decoding continues.</p>
 <p>Since many token dropping algorithms rely on the intermediate tensors, we also
 provided a flag to transfer the intermediate tensors from vLLM to LMCache.
-Currently, the SDK only supports transferring query intermediate tensors.</p>
+Currently, the SDK only supports transferring query intermediate tensors.
+For hybrid models, the query tensor transferred by the SDK are only those that
+belongs to full attention layers.</p>
 </section>
 <section id="how-it-works">
 <h2><a class="toc-backref" href="#id3" role="doc-backlink">它是如何工作的</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#how-it-works" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#how-it-works'"><span>#</span></a></h2>
@@ -348,7 +350,10 @@ Currently, the SDK only supports transferring query intermediate tensors.</p>
 <li><p><strong>修改</strong> — SDK 将缓存的 KV 取回到 CPU，交给你的编辑函数，并将结果存储回去。</p></li>
 <li><p><strong>解码</strong> — 在更小的、编辑过的缓存上继续生成。</p></li>
 </ul>
-<p>SDK 在 <strong>CPU</strong> 上运行，并以 <code class="docutils literal notranslate"><span class="pre">HND</span></code> 顺序提供形状为 <code class="docutils literal notranslate"><span class="pre">[2,</span> <span class="pre">L,</span> <span class="pre">T,</span> <span class="pre">D]</span></code> 的 KV 张量（K/V、层、块对齐的标记、<code class="docutils literal notranslate"><span class="pre">num_kv_heads</span> <span class="pre">*</span> <span class="pre">head_dim</span></code>）。</p>
+<p>The SDK runs on <strong>CPU</strong> and hands you KV tensors in <code class="docutils literal notranslate"><span class="pre">HND</span></code> order with shape
+<code class="docutils literal notranslate"><span class="pre">[2,</span> <span class="pre">L,</span> <span class="pre">T,</span> <span class="pre">D]</span></code> (K/V, layers, chunk-aligned tokens, <code class="docutils literal notranslate"><span class="pre">num_kv_heads</span> <span class="pre">*</span> <span class="pre">head_dim</span></code>).
+After decoding some amount of tokens, user can run modify again to drop tokens
+from the newly decoded KV cache.</p>
 </section>
 <section id="configuration">
 <h2><a class="toc-backref" href="#id4" role="doc-backlink">配置</a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#configuration" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#configuration'"><span>#</span></a></h2>
@@ -384,13 +389,19 @@ during vLLM prefill/decode will fail.</p></li>
 </div>
 <p>Then start vLLM with the LMCache MP connector and
 <code class="docutils literal notranslate"><span class="pre">"lmcache.mp.transfer_intermediate_tensors":</span> <span class="pre">true</span></code> in
-<code class="docutils literal notranslate"><span class="pre">kv_connector_extra_config</span></code>.
-By default, the QRingBuffer has the capacity to hold the query tensors of 2
+<code class="docutils literal notranslate"><span class="pre">kv_connector_extra_config</span></code>.</p>
+<p>By default, the QRingBuffer has the capacity to hold the query tensors of 2
 forward passes (<code class="docutils literal notranslate"><span class="pre">"lmcache.q.ring_depth":2</span></code>), or an explicit number of blocks
 with <code class="docutils literal notranslate"><span class="pre">"lmcache.q.ring_blocks"</span></code>. The SDK transfers through the ring's free
 blocks, so it needs at least one chunk's worth of them; a larger ring moves a
-transfer in fewer batches.
-Example:</p>
+transfer in fewer batches.</p>
+<p>Query tensors are treated as sliding window type, controlled via
+<code class="docutils literal notranslate"><span class="pre">"lmcache.mp.q.sw_size_tokens"</span></code>. To keep only the most recent query tensors, set
+<code class="docutils literal notranslate"><span class="pre">"lmcache.mp.q.sw_size_tokens"</span></code> to a sliding-window size in tokens. It must be
+a positive multiple of the Q ring block size, and at least one LMCache chunk for
+the SDK, which reads only the last <code class="docutils literal notranslate"><span class="pre">ceil(sw_size_tokens</span> <span class="pre">/</span> <span class="pre">chunk_size)</span></code> chunks.
+The default, <code class="docutils literal notranslate"><span class="pre">-1</span></code>, keeps and transfers all query tensors.</p>
+<p>Example:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">vllm<span class="w"> </span>serve<span class="w"> </span>Qwen/Qwen3-8B<span class="w"> </span><span class="se">\</span>
 </span><span id="line-2"><span class="w">    </span>--port<span class="w"> </span><span class="m">8000</span><span class="w"> </span><span class="se">\</span>
 </span><span id="line-3"><span class="w">    </span>--enforce-eager<span class="w"> </span><span class="se">\</span>
@@ -401,11 +412,12 @@ Example:</p>
 </span><span id="line-8"><span class="s1">        "kv_connector_extra_config":{</span>
 </span><span id="line-9"><span class="s1">            "lmcache.mp.transfer_intermediate_tensors": true,</span>
 </span><span id="line-10"><span class="s1">            "lmcache.mp.port":6555,</span>
-</span><span id="line-11"><span class="s1">            "lmcache.q.ring_depth":2</span>
-</span><span id="line-12"><span class="s1">        }</span>
-</span><span id="line-13"><span class="s1">    }'</span><span class="w"> </span><span class="se">\</span>
-</span><span id="line-14"><span class="w">    </span>--trust-remote-code<span class="w"> </span><span class="se">\</span>
-</span><span id="line-15"><span class="w">    </span>--return-tokens-as-token-ids
+</span><span id="line-11"><span class="s1">            "lmcache.mp.q.ring_depth":2,</span>
+</span><span id="line-12"><span class="s1">            "lmcache.mp.q.sw_size_tokens":544</span>
+</span><span id="line-13"><span class="s1">        }</span>
+</span><span id="line-14"><span class="s1">    }'</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-15"><span class="w">    </span>--trust-remote-code<span class="w"> </span><span class="se">\</span>
+</span><span id="line-16"><span class="w">    </span>--return-tokens-as-token-ids
 </span></code></pre></div>
 </div>
 <p>SDK通过令牌 ID 对 KV Cache 进行键控：<code class="docutils literal notranslate"><span class="pre">create_request</span></code> 将提示作为令牌 ID，且每个 <code class="docutils literal notranslate"><span class="pre">post_completion</span></code> 必须报告每个生成令牌的 <code class="docutils literal notranslate"><span class="pre">token_id</span></code>。该示例通过传递 <code class="docutils literal notranslate"><span class="pre">--return-tokens-as-token-ids</span></code> 直接从 vLLM 获取这些 ID。否则，如果 vLLM 仅返回文本，则 <code class="docutils literal notranslate"><span class="pre">post_completion</span></code> 必须将每个生成的令牌重新标记为令牌 ID。</p>
