@@ -307,11 +307,7 @@ engine. The in-tree device package
 (<code class="docutils literal notranslate"><span class="pre">lmcache/v1/platform/devices/npu</span></code>) implements the community <code class="docutils literal notranslate"><span class="pre">DeviceSpec</span></code>
 and <code class="docutils literal notranslate"><span class="pre">DeviceOps</span></code> interfaces, the per-layer IPC wrapper, event IPC, cache
 context, and host-memory pinning, and the multiprocess (MP) block-transfer
-kernel is built in-tree as <code class="docutils literal notranslate"><span class="pre">lmcache.npu_ops</span></code>. The in-process kernels and
-the HCCL/HIXL transfer channels live in the external
-<a class="reference external" href="https://github.com/LMCache/LMCache-Ascend">LMCache-Ascend</a> plugin
-(<code class="docutils literal notranslate"><span class="pre">lmcache_ascend</span></code>), which LMCache also imports as an optional activation
-hook for hardware-specific patches.</p>
+kernel is built in-tree as <code class="docutils literal notranslate"><span class="pre">lmcache.npu_ops</span></code>.</p>
 <p>NPU supports both multiprocess (MP) transfer modes and, unlike the
 engine-driven backends, defaults to <strong>LMCache-driven</strong> transfer. That default
 is required for multi-plane MLA/DSA models such as DeepSeek-V4.</p>
@@ -322,38 +318,40 @@ connector is out of scope.</p>
 </div>
 <section id="prerequisites">
 <h2>Prerequisites<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#prerequisites" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#prerequisites'"><span>#</span></a></h2>
-<p>Validated on Atlas A2/A3 (Ascend 910B). Atlas A5 is planned but not yet
+<p>Validated on Atlas A2/A3 (Ascend 910B/910C). Atlas A5 is planned but not yet
 supported, and Atlas 300I Duo is not supported.</p>
 <ul class="simple">
-<li><p>CANN Toolkit &gt;= 8.5.0 and Ascend driver &gt;= 25.5.</p></li>
+<li><p>CANN Toolkit &gt;= 9.1.0 and Ascend driver &gt;= 26.1.</p></li>
 <li><p>CMake &gt;= 3.17, which builds <code class="docutils literal notranslate"><span class="pre">lmcache.npu_ops</span></code> from source.</p></li>
-<li><p>Python &gt;= 3.10 (LMCache-Ascend supports 3.10-3.12).</p></li>
-<li><p>PyTorch &gt;= 2.8.0 with the <code class="docutils literal notranslate"><span class="pre">torch_npu</span></code> package.</p></li>
+<li><p>Python &gt;= 3.10.</p></li>
+<li><p>PyTorch &gt;= 2.10.0 with the <code class="docutils literal notranslate"><span class="pre">torch_npu</span></code> package.</p></li>
 <li><p>vLLM and vLLM-Ascend &gt;= 0.23.0.</p></li>
-<li><p>Containers started with the Ascend driver and the <code class="docutils literal notranslate"><span class="pre">/dev/davinci*</span></code>
-devices passed through. Follow the official
-<a class="reference external" href="https://docs.vllm.com.cn/projects/ascend/en/latest/tutorials/models/index.html">vLLM-Ascend tutorials</a>
-for base environment preparation.</p></li>
+<li><p>An Ascend container as described in the official <a class="reference external" href="https://docs.vllm.ai/projects/ascend/en/latest/getting_started/installation.html">vLLM-Ascend installation
+guide</a>;
+<a class="reference internal" href="mp_mode.html"><span class="doc">MP Mode on Ascend NPU</span></a> lists the changes the deployment guides make to its
+<code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">run</span></code> command.</p></li>
 </ul>
 </section>
 <section id="installation">
 <h2>Installation<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#installation" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#installation'"><span>#</span></a></h2>
-<p>Install LMCache and LMCache-Ascend from source in the same Python
-environment:</p>
+<p>Install LMCache and the LMCache-Ascend plugin from source in the same Python
+environment (the same commands as the <em>Ascend NPU</em> tab of
+<a class="reference internal" href="../../../getting_started/installation.html#installation-guide"><span class="std std-ref">安装</span></a>):</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">git<span class="w"> </span>clone<span class="w"> </span>https://github.com/LMCache/LMCache.git
 </span><span id="line-2"><span class="nb">cd</span><span class="w"> </span>LMCache
-</span><span id="line-3">pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements/build.txt
-</span><span id="line-4"><span class="nv">TORCH_DEVICE_BACKEND_AUTOLOAD</span><span class="o">=</span><span class="m">0</span><span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-v<span class="w"> </span>--no-build-isolation<span class="w"> </span>-e<span class="w"> </span>.
-</span><span id="line-5"><span class="nb">cd</span><span class="w"> </span>..
-</span><span id="line-6">
-</span><span id="line-7">git<span class="w"> </span>clone<span class="w"> </span>--recurse-submodules<span class="w"> </span><span class="se">\</span>
-</span><span id="line-8"><span class="w">    </span>https://github.com/LMCache/LMCache-Ascend.git
+</span><span id="line-3">
+</span><span id="line-4">pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements/build.txt
+</span><span id="line-5"><span class="nv">TORCH_DEVICE_BACKEND_AUTOLOAD</span><span class="o">=</span><span class="m">0</span><span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-v<span class="w"> </span>--no-build-isolation<span class="w"> </span>-e<span class="w"> </span>.
+</span><span id="line-6"><span class="nb">cd</span><span class="w"> </span>..
+</span><span id="line-7">
+</span><span id="line-8">git<span class="w"> </span>clone<span class="w"> </span>--recurse-submodules<span class="w"> </span>https://github.com/LMCache/LMCache-Ascend.git
 </span><span id="line-9"><span class="nb">cd</span><span class="w"> </span>LMCache-Ascend
 </span><span id="line-10">pip<span class="w"> </span>install<span class="w"> </span>-v<span class="w"> </span>--no-build-isolation<span class="w"> </span>-e<span class="w"> </span>.
 </span></code></pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">--no-build-isolation</span></code> builds inside the current environment, so the LMCache
-step needs <code class="docutils literal notranslate"><span class="pre">requirements/build.txt</span></code> installed first: its <code class="docutils literal notranslate"><span class="pre">grpcio-tools</span></code>
+<p>Two things in the LMCache step are specific to the NPU build.
+<code class="docutils literal notranslate"><span class="pre">--no-build-isolation</span></code> builds inside the current environment, so
+<code class="docutils literal notranslate"><span class="pre">requirements/build.txt</span></code> must be installed first: its <code class="docutils literal notranslate"><span class="pre">grpcio-tools</span></code>
 generates the gRPC bindings that <code class="docutils literal notranslate"><span class="pre">lmcache</span> <span class="pre">server</span></code> needs, and an editable
 build only warns when it has to skip them, leaving <code class="docutils literal notranslate"><span class="pre">lmcache</span> <span class="pre">server</span></code> unable
 to load its runtime. <code class="docutils literal notranslate"><span class="pre">TORCH_DEVICE_BACKEND_AUTOLOAD=0</span></code> keeps <code class="docutils literal notranslate"><span class="pre">torch_npu</span></code>
@@ -371,15 +369,13 @@ from <a class="reference external" href="https://gitcode.com/cann/hcomm">the hco
 </span><span id="line-6">pip<span class="w"> </span>install<span class="w"> </span>-v<span class="w"> </span>--no-build-isolation<span class="w"> </span>-e<span class="w"> </span>.
 </span></code></pre></div>
 </div>
-<p>Use matching revisions of the two repositories: each published
-LMCache-Ascend release pairs with the LMCache release of the same version
-(<code class="docutils literal notranslate"><span class="pre">v0.5.6</span></code> with <code class="docutils literal notranslate"><span class="pre">v0.5.6</span></code>), and <code class="docutils literal notranslate"><span class="pre">main</span></code> tracks <code class="docutils literal notranslate"><span class="pre">dev</span></code>. MP mode replaces
-the in-process connector, so do not install the LMCache release used by
-<code class="docutils literal notranslate"><span class="pre">LMCacheAscendConnectorV1Dynamic</span></code> (LMCache 0.4.5) in the same environment.</p>
+<p>Use matching revisions of the two repositories: the same version number for
+both releases, or <code class="docutils literal notranslate"><span class="pre">main</span></code> with <code class="docutils literal notranslate"><span class="pre">dev</span></code>.</p>
 <p>Verify the installation:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import lmcache.npu_ops"</span><span class="w">   </span><span class="c1"># MP kernel, built in-tree</span>
-</span><span id="line-2">python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import lmcache_ascend"</span>
-</span><span id="line-3">lmcache<span class="w"> </span>server<span class="w"> </span>--help<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>supported-transfer-mode
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">pip<span class="w"> </span>show<span class="w"> </span>lmcache<span class="w"> </span>lmcache-ascend<span class="w">     </span><span class="c1"># both installed editable</span>
+</span><span id="line-2">python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import lmcache.npu_ops"</span><span class="w">   </span><span class="c1"># MP kernel, built in-tree</span>
+</span><span id="line-3">python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import lmcache_ascend"</span>
+</span><span id="line-4">lmcache<span class="w"> </span>server<span class="w"> </span>--help<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>supported-transfer-mode
 </span></code></pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">lmcache.npu_ops</span></code> is built when the LMCache install finds the CANN toolkit
@@ -404,15 +400,19 @@ available device. To pin the backend, set:</p>
 </span><span id="line-2"><span class="w">    </span>--eviction-policy<span class="w"> </span>LRU
 </span></code></pre></div>
 </div>
-<p>The server defaults to <code class="docutils literal notranslate"><span class="pre">--supported-transfer-mode</span> <span class="pre">lmcache_driven</span></code>, which
-is also the NPU worker default, so no transfer-mode flag is needed.
-<code class="docutils literal notranslate"><span class="pre">--chunk-size</span></code> is a minimum: the connector rounds it up to a multiple of
-the vLLM cache-group alignment. 128 matches the Ascend block size for
-single-KV-format models, while DeepSeek-V4 requires 4096 because its packed
-MLA/DSA layout is designed for 4096-token chunks. Size <code class="docutils literal notranslate"><span class="pre">--l1-size-gb</span></code> so
-that the whole working set fits; otherwise LRU eviction turns hits back into
-misses.</p>
-<p>Start vLLM-Ascend with <code class="docutils literal notranslate"><span class="pre">LMCacheMPConnector</span></code>:</p>
+<p>Wait for <code class="docutils literal notranslate"><span class="pre">LMCache</span> <span class="pre">INFO:</span> <span class="pre">LMCache</span> <span class="pre">gRPC</span> <span class="pre">cache</span> <span class="pre">server</span> <span class="pre">is</span> <span class="pre">running</span> <span class="pre">on</span>
+<span class="pre">localhost:5555</span></code> before starting vLLM. The server defaults to
+<code class="docutils literal notranslate"><span class="pre">--supported-transfer-mode</span> <span class="pre">lmcache_driven</span></code>, which is also the NPU worker
+default, so no transfer-mode flag is needed. <code class="docutils literal notranslate"><span class="pre">--chunk-size</span></code> is a minimum:
+the connector rounds it up to a multiple of the vLLM cache-group alignment.
+128 matches the Ascend block size for single-KV-format models, while
+DeepSeek-V4 requires 4096 because its packed MLA/DSA layout is designed for
+4096-token chunks. Size <code class="docutils literal notranslate"><span class="pre">--l1-size-gb</span></code> so that the whole working set fits;
+otherwise LRU eviction turns hits back into misses.</p>
+<p>Then start vLLM-Ascend with <code class="docutils literal notranslate"><span class="pre">LMCacheMPConnector</span></code>. The model flags and the
+Ascend environment are the same as for a run without LMCache; see the
+<a class="reference external" href="https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/index.html">vLLM-Ascend tutorials</a>
+for them:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">vllm<span class="w"> </span>serve<span class="w"> </span>&lt;model&gt;<span class="w"> </span><span class="se">\</span>
 </span><span id="line-2"><span class="w">    </span>...<span class="w"> </span><span class="se">\</span>
 </span><span id="line-3"><span class="w">    </span>--kv-transfer-config<span class="w"> </span><span class="s1">'{</span>
@@ -422,12 +422,16 @@ misses.</p>
 </span></code></pre></div>
 </div>
 <p>Leave <code class="docutils literal notranslate"><span class="pre">lmcache.mp.mp_transfer_mode</span></code> unset (or set it to <code class="docutils literal notranslate"><span class="pre">auto</span></code>): on NPU
-it resolves to <code class="docutils literal notranslate"><span class="pre">lmcache_driven</span></code>. Each worker logs the resolved mode:</p>
+it resolves to <code class="docutils literal notranslate"><span class="pre">lmcache_driven</span></code>. The connector reaches the server at
+<code class="docutils literal notranslate"><span class="pre">localhost:5555</span></code> by default, and each worker logs the resolved mode:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">LMCache INFO: Creating transfer context (device_type=npu, mode=lmcache_driven)
 </span></code></pre></div>
 </div>
-<p>For environment preparation, container setup, and a DeepSeek-V4 walkthrough,
-see the full guide in <a class="reference internal" href="lmcache_driven.html"><span class="doc">LMCache-Driven Mode</span></a>.</p>
+<p>While measuring cache hits, add <code class="docutils literal notranslate"><span class="pre">--no-enable-prefix-caching</span></code> so that they
+are attributable to LMCache rather than to vLLM's internal prefix cache (see
+the Tips in <a class="reference internal" href="lmcache_driven.html"><span class="doc">LMCache-Driven Mode</span></a>). For the container setup shared by the
+deployment guides, and for complete walkthroughs (DeepSeek-V4, Qwen3-32B),
+see <a class="reference internal" href="mp_mode.html"><span class="doc">MP Mode on Ascend NPU</span></a>, <a class="reference internal" href="lmcache_driven.html"><span class="doc">LMCache-Driven Mode</span></a>, and <a class="reference internal" href="engine_driven.html"><span class="doc">Engine-Driven Mode</span></a>.</p>
 </section>
 <section id="multiprocess-event-ipc">
 <h2>Multiprocess event IPC<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#multiprocess-event-ipc" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#multiprocess-event-ipc'"><span>#</span></a></h2>
@@ -469,16 +473,16 @@ allocates transient device buffers on top of vLLM's profiled budget.</p>
 <h2>Supported KV cache formats<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#supported-kv-cache-formats" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#supported-kv-cache-formats'"><span>#</span></a></h2>
 <ul class="simple">
 <li><p><strong>LMCache-driven:</strong> standard GQA/MHA layouts, MLA/DSA multi-plane layouts
-(for example DeepSeek-V4 <code class="docutils literal notranslate"><span class="pre">(latent,</span> <span class="pre">rope,</span> <span class="pre">...)</span></code>), and hybrid Mamba models
-(for example Qwen3.5) with <code class="docutils literal notranslate"><span class="pre">--mamba-cache-mode</span> <span class="pre">align</span></code>. The IPC wrapper
+(<code class="docutils literal notranslate"><span class="pre">latent</span></code> and <code class="docutils literal notranslate"><span class="pre">rope</span></code> plus optional <code class="docutils literal notranslate"><span class="pre">dsa</span></code> and <code class="docutils literal notranslate"><span class="pre">scale</span></code> planes, for
+example DeepSeek-V4), and hybrid Mamba models (for example Qwen3.5) with
+<code class="docutils literal notranslate"><span class="pre">--mamba-cache-mode</span> <span class="pre">align</span></code>. The IPC wrapper
 moves each per-layer K/V pair or multi-plane tuple through <code class="docutils literal notranslate"><span class="pre">torch_npu</span></code>
 storage IPC.</p></li>
 <li><p><strong>Engine-driven:</strong> single KV-cache format models with standard GQA/MHA
 layouts only.</p></li>
 </ul>
-<p>In MP mode, CacheBlend and CacheGen are not supported, and
-<code class="docutils literal notranslate"><span class="pre">--mamba-cache-mode</span> <span class="pre">all</span></code> is not supported. See <a class="reference internal" href="mp_mode.html"><span class="doc">MP Mode on Ascend NPU</span></a> for the full
-transfer-mode matrix, supported model families, and limitations.</p>
+<p>See <a class="reference internal" href="mp_mode.html"><span class="doc">MP Mode on Ascend NPU</span></a> for the full transfer-mode matrix, supported model
+families, and limitations.</p>
 </section>
 <section id="validation">
 <h2>Validation<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#validation" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#validation'"><span>#</span></a></h2>
@@ -494,10 +498,41 @@ retrieves them: the server log shows <code class="docutils literal notranslate">
 <code class="docutils literal notranslate"><span class="pre">Retrieved</span> <span class="pre">...</span> <span class="pre">tokens</span></code>, and vLLM's <code class="docutils literal notranslate"><span class="pre">External</span> <span class="pre">prefix</span> <span class="pre">cache</span> <span class="pre">hit</span> <span class="pre">rate</span></code> rises
 above zero.</p>
 </section>
+<section id="troubleshooting">
+<h2>Troubleshooting<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#troubleshooting" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#troubleshooting'"><span>#</span></a></h2>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">lmcache</span> <span class="pre">server</span></code> exits with <code class="docutils literal notranslate"><span class="pre">This</span> <span class="pre">installation</span> <span class="pre">is</span> <span class="pre">missing</span> <span class="pre">LMCache's</span> <span class="pre">generated</span> <span class="pre">gRPC</span> <span class="pre">bindings</span></code></dt><dd><p>The editable build skipped the generator because <code class="docutils literal notranslate"><span class="pre">grpcio-tools</span></code> was not
+installed. Run the two commands the message prints (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">-r</span>
+<span class="pre">requirements/proto.txt</span></code>, then <code class="docutils literal notranslate"><span class="pre">python</span>
+<span class="pre">lmcache/v1/transport/grpc/_proto_gen/_generate.py</span></code> from the repository
+root), or reinstall with <code class="docutils literal notranslate"><span class="pre">requirements/build.txt</span></code> present first.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">ImportError:</span> <span class="pre">NPU</span> <span class="pre">MP</span> <span class="pre">ops</span> <span class="pre">require</span> <span class="pre">the</span> <span class="pre">in-tree</span> <span class="pre">lmcache.npu_ops</span> <span class="pre">extension</span></code></dt><dd><p><code class="docutils literal notranslate"><span class="pre">lmcache.npu_ops</span></code> was not built: the install saw neither <code class="docutils literal notranslate"><span class="pre">npu-smi</span></code> nor
+<code class="docutils literal notranslate"><span class="pre">SOC_VERSION</span></code>. Set <code class="docutils literal notranslate"><span class="pre">SOC_VERSION</span></code> (or <code class="docutils literal notranslate"><span class="pre">BUILD_WITH_ASCEND=1</span></code>) and
+reinstall LMCache.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">-e</span> <span class="pre">.</span></code> is killed by a segfault (exit -11) inside <code class="docutils literal notranslate"><span class="pre">build_py</span></code></dt><dd><p><code class="docutils literal notranslate"><span class="pre">setup.py</span></code> imported torch with <code class="docutils literal notranslate"><span class="pre">torch_npu</span></code> auto-loaded and the CANN
+runtime took over the embedded protoc. Reinstall with
+<code class="docutils literal notranslate"><span class="pre">TORCH_DEVICE_BACKEND_AUTOLOAD=0</span></code>.</p>
+</dd>
+<dt>KV-cache registration raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> on <code class="docutils literal notranslate"><span class="pre">Event(interprocess=True)</span></code></dt><dd><p>The installed torch_npu, CANN, or driver cannot create NPU interprocess
+events, and there is no fallback. Check them against the versions in
+<a class="reference internal" href="#prerequisites">Prerequisites</a>.</p>
+</dd>
+<dt>Workers log <code class="docutils literal notranslate"><span class="pre">Creating</span> <span class="pre">EngineDrivenContextInline</span></code> (<code class="docutils literal notranslate"><span class="pre">engine_driven</span></code> only)</dt><dd><p>The named shared-memory pool was not attached. Pass <code class="docutils literal notranslate"><span class="pre">--shm-name</span></code> and
+<code class="docutils literal notranslate"><span class="pre">--no-l1-use-lazy</span></code> together and check the <code class="docutils literal notranslate"><span class="pre">/dev/shm</span></code> capacity; see
+<a class="reference internal" href="engine_driven.html"><span class="doc">Engine-Driven Mode</span></a> for the full log sequence.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">third_party/hcomm</span></code> fails to build, or HCCL fails at runtime</dt><dd><p>The submodule tag does not match the container's CANN version. Check out
+the matching tag and rebuild LMCache-Ascend (see <a class="reference internal" href="#installation">Installation</a>).</p>
+</dd>
+</dl>
+</section>
 <section id="mp-mode-documentation">
 <h2>MP mode documentation<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#mp-mode-documentation" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#mp-mode-documentation'"><span>#</span></a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="mp_mode.html"><span class="doc">MP Mode on Ascend NPU</span></a> -- transfer-mode matrix, supported models, and limitations.</p></li>
+<li><p><a class="reference internal" href="mp_mode.html"><span class="doc">MP Mode on Ascend NPU</span></a> -- transfer-mode matrix, supported models and limitations,
+and the container setup shared by the deployment guides.</p></li>
 <li><p><a class="reference internal" href="lmcache_driven.html"><span class="doc">LMCache-Driven Mode</span></a> -- full LMCache-driven deployment guide.</p></li>
 <li><p><a class="reference internal" href="engine_driven.html"><span class="doc">Engine-Driven Mode</span></a> -- full engine-driven deployment guide.</p></li>
 <li><p><a class="reference internal" href="hybrid_mamba.html"><span class="doc">Hybrid Mamba Models (Qwen3.5 / Qwen3.6 / Qwen3.8)</span></a> -- hybrid Mamba models (Qwen3.5 / Qwen3.6 / Qwen3.8).</p></li>
@@ -532,6 +567,7 @@ above zero.</p>
 <li><a :data-current="activeSection === '#engine-driven-mode'" class="reference internal" href="#engine-driven-mode">Engine-driven mode</a></li>
 <li><a :data-current="activeSection === '#supported-kv-cache-formats'" class="reference internal" href="#supported-kv-cache-formats">Supported KV cache formats</a></li>
 <li><a :data-current="activeSection === '#validation'" class="reference internal" href="#validation">Validation</a></li>
+<li><a :data-current="activeSection === '#troubleshooting'" class="reference internal" href="#troubleshooting">Troubleshooting</a></li>
 <li><a :data-current="activeSection === '#mp-mode-documentation'" class="reference internal" href="#mp-mode-documentation">MP mode documentation</a></li>
 </ul>
 </div>

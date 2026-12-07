@@ -330,9 +330,10 @@ cache to be shared by several engines.</p>
 from a named shared-memory pool.</p></td>
 </tr>
 <tr class="row-odd"><td><p>KV cache formats</p></td>
-<td><p>Standard GQA/MHA, MLA/DSA multi-plane layouts (including DeepSeek-V4
-<code class="docutils literal notranslate"><span class="pre">(latent,</span> <span class="pre">scale)</span></code>), and hybrid Mamba models (for example Qwen3.5,
-Qwen3.6, and Qwen3.8; see <a class="reference internal" href="hybrid_mamba.html"><span class="doc">Hybrid Mamba Models (Qwen3.5 / Qwen3.6 / Qwen3.8)</span></a>).</p></td>
+<td><p>Standard GQA/MHA; MLA/DSA multi-plane layouts (<code class="docutils literal notranslate"><span class="pre">latent</span></code> and <code class="docutils literal notranslate"><span class="pre">rope</span></code>
+plus optional <code class="docutils literal notranslate"><span class="pre">dsa</span></code> and <code class="docutils literal notranslate"><span class="pre">scale</span></code> planes, for example DeepSeek-V4);
+and hybrid Mamba models (for example Qwen3.5, Qwen3.6, and Qwen3.8; see
+<a class="reference internal" href="hybrid_mamba.html"><span class="doc">Hybrid Mamba Models (Qwen3.5 / Qwen3.6 / Qwen3.8)</span></a>).</p></td>
 <td><p>Single KV-cache format models only (standard GQA/MHA, for example
 Qwen3); not Mamba/GDN or MLA/DSA.</p></td>
 </tr>
@@ -361,38 +362,51 @@ to <code class="docutils literal notranslate"><span class="pre">lmcache_driven</
 <code class="docutils literal notranslate"><span class="pre">Qwen3_5ForConditionalGeneration</span></code>) when using <strong>``lmcache_driven``</strong>. The
 flags that match the LMCache recipe, and the Ascend differences, are in
 <a class="reference internal" href="hybrid_mamba.html"><span class="doc">Hybrid Mamba Models (Qwen3.5 / Qwen3.6 / Qwen3.8)</span></a>.</p></li>
+<li><p>L2 storage adapters (<code class="docutils literal notranslate"><span class="pre">--l2-adapter</span></code>) and peer-to-peer KV sharing
+(<code class="docutils literal notranslate"><span class="pre">--p2p-*</span></code>; see <a class="reference internal" href="../../../mp/p2p.html"><span class="doc">P2P KV Cache Sharing</span></a>). Both move host memory inside the
+server process and need no device support; <code class="docutils literal notranslate"><span class="pre">fs</span></code>, <code class="docutils literal notranslate"><span class="pre">nixl_store</span></code> and
+<code class="docutils literal notranslate"><span class="pre">mooncake_store</span></code> were verified on NPU. For <code class="docutils literal notranslate"><span class="pre">mooncake_store</span></code> use
+<code class="docutils literal notranslate"><span class="pre">"protocol":</span> <span class="pre">"ascend"</span></code>. P2P needs the <code class="docutils literal notranslate"><span class="pre">nixl</span></code> package, whose aarch64
+wheel runs without CUDA, and transfers over UCX, so leave <code class="docutils literal notranslate"><span class="pre">cuda_copy</span></code>
+out of <code class="docutils literal notranslate"><span class="pre">UCX_TLS</span></code>.</p></li>
 </ul>
-<p>In the table above, “MLA/DSA multi-plane layouts” refers to attention KV
-layouts, not SSM/Mamba hybrids.</p>
 <p><strong>Not supported in MP mode (current release):</strong></p>
 <ul class="simple">
 <li><p>Hybrid Mamba models (for example Qwen3.5, Qwen3.6, and Qwen3.8) in
 <strong>``engine_driven``</strong>. Use <code class="docutils literal notranslate"><span class="pre">lmcache_driven</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--mamba-cache-mode</span> <span class="pre">all</span></code>. These models require <code class="docutils literal notranslate"><span class="pre">align</span></code>.</p></li>
+<li><p>CacheBlend and CacheGen.</p></li>
+<li><p>The cuFile-based GDS backends and NIXL device-memory (<code class="docutils literal notranslate"><span class="pre">VRAM</span></code>) regions,
+which need CUDA.</p></li>
 </ul>
+</section>
+<section id="container-setup">
+<h2>Container setup<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#container-setup" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#container-setup'"><span>#</span></a></h2>
+<p>Both deployment guides run the LMCache server and vLLM inside one Ascend
+container. Start it with the <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">run</span></code> command from the <a class="reference external" href="https://docs.vllm.ai/projects/ascend/en/latest/getting_started/installation.html">vLLM-Ascend
+installation guide</a>
+for your Atlas product, with the following changes for LMCache:</p>
+<ul class="simple">
+<li><p>For <code class="docutils literal notranslate"><span class="pre">engine_driven</span></code>, raise <code class="docutils literal notranslate"><span class="pre">--shm-size</span></code> to at least the server’s
+<code class="docutils literal notranslate"><span class="pre">--l1-size-gb</span></code>: the named shared-memory pool that <code class="docutils literal notranslate"><span class="pre">--shm-name</span></code> creates
+lives under <code class="docutils literal notranslate"><span class="pre">/dev/shm</span></code>. <code class="docutils literal notranslate"><span class="pre">lmcache_driven</span></code> does not use the pool, so the
+value from the installation guide is enough.</p></li>
+<li><p>To use the <code class="docutils literal notranslate"><span class="pre">raw_block</span></code> L2 adapter, add <code class="docutils literal notranslate"><span class="pre">--security-opt</span>
+<span class="pre">seccomp=unconfined</span></code>: Docker’s default seccomp profile blocks the
+<code class="docutils literal notranslate"><span class="pre">io_uring_*</span></code> system calls it relies on.</p></li>
+</ul>
+<p>Then, inside the container, install LMCache and LMCache-Ascend from source as
+described in <a class="reference internal" href="index.html"><span class="doc">Ascend NPU</span></a> and continue with the guide for your transfer mode.</p>
 </section>
 <section id="further-reading">
 <h2>Further reading<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#further-reading" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#further-reading'"><span>#</span></a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="lmcache_driven.html"><span class="doc">LMCache-Driven Mode</span></a> – full <code class="docutils literal notranslate"><span class="pre">lmcache_driven</span></code> deployment guide:
-environment preparation, container startup, source installation,
-server/vLLM startup, and verification (DeepSeek-V4 example).</p></li>
-<li><p><a class="reference internal" href="engine_driven.html"><span class="doc">Engine-Driven Mode</span></a> – deploy and run <code class="docutils literal notranslate"><span class="pre">engine_driven</span></code> (Qwen3 example).</p></li>
+<li><p><a class="reference internal" href="lmcache_driven.html"><span class="doc">LMCache-Driven Mode</span></a> – start the server and vLLM in <code class="docutils literal notranslate"><span class="pre">lmcache_driven</span></code>
+mode and verify a hit (DeepSeek-V4 example).</p></li>
+<li><p><a class="reference internal" href="engine_driven.html"><span class="doc">Engine-Driven Mode</span></a> – the same in <code class="docutils literal notranslate"><span class="pre">engine_driven</span></code> mode (Qwen3 example).</p></li>
 <li><p><a class="reference internal" href="hybrid_mamba.html"><span class="doc">Hybrid Mamba Models (Qwen3.5 / Qwen3.6 / Qwen3.8)</span></a> – hybrid Mamba models on Ascend: the flags that match
 the <a class="reference internal" href="../../../recipes/qwen3_5.html"><span class="doc">Qwen3.5 / Qwen3.6 / Qwen3.8 series</span></a> recipe, plus the Ascend differences.</p></li>
 </ul>
-</section>
-<section id="relationship-to-the-lmcache-dev-branch">
-<h2>Relationship to the LMCache dev branch<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#relationship-to-the-lmcache-dev-branch" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#relationship-to-the-lmcache-dev-branch'"><span>#</span></a></h2>
-<p>The MP architecture (the <code class="docutils literal notranslate"><span class="pre">lmcache</span> <span class="pre">server</span></code> CLI, the <code class="docutils literal notranslate"><span class="pre">LMCacheMPConnector</span></code>,
-and the transfer-mode layer) is developed on the LMCache <code class="docutils literal notranslate"><span class="pre">dev</span></code> branch,
-together with the Ascend MP backends: NPU platform routing and the
-block-transfer kernel (<code class="docutils literal notranslate"><span class="pre">lmcache.npu_ops</span></code>). The in-process kernels and the
-hccl/hixl bindings live in the LMCache-Ascend repository. Install both from
-the official repositories only – see <a class="reference internal" href="lmcache_driven.html"><span class="doc">LMCache-Driven Mode</span></a> for the exact
-procedure. Do not mix this checkout with the LMCache release used by the
-legacy in-process connector (<code class="docutils literal notranslate"><span class="pre">LMCacheAscendConnectorV1Dynamic</span></code>) in one
-environment.</p>
 </section>
 </section>
 </div><div class="flex justify-between items-center pt-6 mt-12 border-t border-border gap-4">
@@ -416,8 +430,8 @@ environment.</p>
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
 <li><a :data-current="activeSection === '#supported-models-and-limitations'" class="reference internal" href="#supported-models-and-limitations">Supported models and limitations</a></li>
+<li><a :data-current="activeSection === '#container-setup'" class="reference internal" href="#container-setup">Container setup</a></li>
 <li><a :data-current="activeSection === '#further-reading'" class="reference internal" href="#further-reading">Further reading</a></li>
-<li><a :data-current="activeSection === '#relationship-to-the-lmcache-dev-branch'" class="reference internal" href="#relationship-to-the-lmcache-dev-branch">Relationship to the LMCache dev branch</a></li>
 </ul>
 </div>
 </aside>

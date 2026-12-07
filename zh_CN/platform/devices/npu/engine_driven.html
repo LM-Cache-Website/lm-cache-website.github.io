@@ -326,140 +326,19 @@ pass both flags together. The pool is a <code class="docutils literal notranslat
 started with a matching <code class="docutils literal notranslate"><span class="pre">--shm-size</span></code>. See <a class="reference internal" href="../../../mp/deployment.html#mp-transfer-mode"><span class="std std-ref">传输模式 (--supported-transfer-mode, --shm-name)</span></a> for
 the server-side transport details.</p>
 </div>
-<section id="environment-preparation">
-<h2>1. Environment Preparation<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#environment-preparation" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#environment-preparation'"><span>#</span></a></h2>
-<div class="admonition note">
-<p class="admonition-title">备注</p>
-<p><strong>Hardware validation scope:</strong> this guide has been verified on Ascend 910B
-(A2 / A3).</p>
-</div>
-<p>For base environment preparation (NPU driver, CANN toolkit, container
-images), follow the official <a class="reference external" href="https://docs.vllm.com.cn/projects/ascend/en/latest/tutorials/models/index.html">vLLM-Ascend tutorials</a>.</p>
-<p>Create the working directory on the host:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">mkdir<span class="w"> </span>-p<span class="w"> </span>/workspace
-</span></code></pre></div>
-</div>
-<div class="admonition note">
-<p class="admonition-title">备注</p>
-<p>This directory is mounted into the container for storing source code,
-configs, and logs.</p>
-</div>
-</section>
-<section id="docker-container-startup">
-<h2>2. Docker Container Startup<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#docker-container-startup" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#docker-container-startup'"><span>#</span></a></h2>
-<p>Launch the Ascend NPU vLLM container:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="ch">#!/bin/bash</span>
-</span><span id="line-2"><span class="nb">export</span><span class="w"> </span><span class="nv">IMAGE</span><span class="o">=</span>quay.io/ascend/vllm-ascend:v0.23.0-a3
-</span><span id="line-3">docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
-</span><span id="line-4"><span class="w">    </span>--name<span class="w"> </span>vllm-ascend<span class="w"> </span><span class="se">\</span>
-</span><span id="line-5"><span class="w">    </span>--shm-size<span class="o">=</span>512g<span class="w"> </span><span class="se">\</span>
-</span><span id="line-6"><span class="w">    </span>--net<span class="o">=</span>host<span class="w"> </span><span class="se">\</span>
-</span><span id="line-7"><span class="w">    </span>--privileged<span class="o">=</span><span class="nb">true</span><span class="w"> </span><span class="se">\</span>
-</span><span id="line-8"><span class="w">    </span>--device<span class="w"> </span>/dev/davinci0<span class="w"> </span><span class="se">\</span>
-</span><span id="line-9"><span class="w">    </span>--device<span class="w"> </span>/dev/davinci1<span class="w"> </span><span class="se">\</span>
-</span><span id="line-10"><span class="w">    </span>--device<span class="w"> </span>/dev/davinci2<span class="w"> </span><span class="se">\</span>
-</span><span id="line-11"><span class="w">    </span>--device<span class="w"> </span>/dev/davinci3<span class="w"> </span><span class="se">\</span>
-</span><span id="line-12"><span class="w">    </span>--device<span class="w"> </span>/dev/davinci4<span class="w"> </span><span class="se">\</span>
-</span><span id="line-13"><span class="w">    </span>--device<span class="w"> </span>/dev/davinci5<span class="w"> </span><span class="se">\</span>
-</span><span id="line-14"><span class="w">    </span>--device<span class="w"> </span>/dev/davinci6<span class="w"> </span><span class="se">\</span>
-</span><span id="line-15"><span class="w">    </span>--device<span class="w"> </span>/dev/davinci7<span class="w"> </span><span class="se">\</span>
-</span><span id="line-16"><span class="w">    </span>--device<span class="w"> </span>/dev/davinci_manager<span class="w"> </span><span class="se">\</span>
-</span><span id="line-17"><span class="w">    </span>--device<span class="w"> </span>/dev/devmm_svm<span class="w"> </span><span class="se">\</span>
-</span><span id="line-18"><span class="w">    </span>--device<span class="w"> </span>/dev/hisi_hdc<span class="w"> </span><span class="se">\</span>
-</span><span id="line-19"><span class="w">    </span>-v<span class="w"> </span>/usr/local/dcmi:/usr/local/dcmi<span class="w"> </span><span class="se">\</span>
-</span><span id="line-20"><span class="w">    </span>-v<span class="w"> </span>/usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool<span class="w"> </span><span class="se">\</span>
-</span><span id="line-21"><span class="w">    </span>-v<span class="w"> </span>/usr/local/bin/npu-smi:/usr/local/bin/npu-smi<span class="w"> </span><span class="se">\</span>
-</span><span id="line-22"><span class="w">    </span>-v<span class="w"> </span>/usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/<span class="w"> </span><span class="se">\</span>
-</span><span id="line-23"><span class="w">    </span>-v<span class="w"> </span>/usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info<span class="w"> </span><span class="se">\</span>
-</span><span id="line-24"><span class="w">    </span>-v<span class="w"> </span>/etc/ascend_install.info:/etc/ascend_install.info<span class="w"> </span><span class="se">\</span>
-</span><span id="line-25"><span class="w">    </span>-v<span class="w"> </span>/etc/hccn.conf:/etc/hccn.conf<span class="w"> </span><span class="se">\</span>
-</span><span id="line-26"><span class="w">    </span>-v<span class="w"> </span>/workspace:/workspace<span class="w"> </span><span class="se">\</span>
-</span><span id="line-27"><span class="w">    </span>-v<span class="w"> </span>/home:/home<span class="w"> </span><span class="se">\</span>
-</span><span id="line-28"><span class="w">    </span>-v<span class="w"> </span>/root/.cache:/root/.cache<span class="w"> </span><span class="se">\</span>
-</span><span id="line-29"><span class="w">    </span>-it<span class="w"> </span><span class="nv">$IMAGE</span><span class="w"> </span>bash
-</span></code></pre></div>
-</div>
-<div class="admonition note">
-<p class="admonition-title">备注</p>
-<p>The shared-memory pool created by <code class="docutils literal notranslate"><span class="pre">--shm-name</span></code> lives under <code class="docutils literal notranslate"><span class="pre">/dev/shm</span></code>;
-the <code class="docutils literal notranslate"><span class="pre">--shm-size</span></code> above must be at least as large as the server's
-<code class="docutils literal notranslate"><span class="pre">--l1-size-gb</span></code>.</p>
-</div>
-</section>
-<section id="install-from-source-inside-the-container">
-<h2>3. Install from Source (Inside the Container)<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#install-from-source-inside-the-container" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#install-from-source-inside-the-container'"><span>#</span></a></h2>
-<section id="install-lmcache">
-<h3>3.1 Install LMCache<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#install-lmcache" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#install-lmcache'"><span>#</span></a></h3>
-<p>The LMCache main branch (<code class="docutils literal notranslate"><span class="pre">dev</span></code>) provides the MP transfer architecture (the
-<code class="docutils literal notranslate"><span class="pre">lmcache</span> <span class="pre">server</span></code> CLI and the <code class="docutils literal notranslate"><span class="pre">LMCacheMPConnector</span></code>):</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nb">cd</span><span class="w"> </span>/workspace
-</span><span id="line-2">git<span class="w"> </span>clone<span class="w"> </span>https://github.com/LMCache/LMCache.git
-</span><span id="line-3"><span class="nb">cd</span><span class="w"> </span>LMCache
-</span><span id="line-4">pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements/build.txt
-</span><span id="line-5"><span class="nv">TORCH_DEVICE_BACKEND_AUTOLOAD</span><span class="o">=</span><span class="m">0</span><span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-v<span class="w"> </span>--no-build-isolation<span class="w"> </span>-e<span class="w"> </span>.
-</span><span id="line-6"><span class="nb">cd</span><span class="w"> </span>..
-</span></code></pre></div>
-</div>
-<div class="admonition warning">
-<p class="admonition-title">警告</p>
-<p>Do not mix this checkout with the LMCache release used by the in-process
-mode (for example <code class="docutils literal notranslate"><span class="pre">v0.4.x</span></code> installed for
-<code class="docutils literal notranslate"><span class="pre">LMCacheAscendConnectorV1Dynamic</span></code>): both are installed editable and only
-one can own the <code class="docutils literal notranslate"><span class="pre">lmcache</span></code> package in a given environment.</p>
-</div>
-</section>
-<section id="install-lmcache-ascend">
-<h3>3.2 Install LMCache-Ascend<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#install-lmcache-ascend" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#install-lmcache-ascend'"><span>#</span></a></h3>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nb">cd</span><span class="w"> </span>/workspace
-</span><span id="line-2">git<span class="w"> </span>clone<span class="w"> </span>--recurse-submodules<span class="w"> </span>https://github.com/LMCache/LMCache-Ascend.git
-</span><span id="line-3"><span class="nb">cd</span><span class="w"> </span>LMCache-Ascend
-</span></code></pre></div>
-</div>
-<div class="admonition warning">
-<p class="admonition-title">警告</p>
-<p><code class="docutils literal notranslate"><span class="pre">third_party/hcomm</span></code> must match the container's CANN version.</p>
-</div>
-<ol class="arabic">
-<li><p>Check the container's CANN version:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">ls<span class="w"> </span>/usr/local/Ascend
-</span></code></pre></div>
-</div>
-<p>For example, <code class="docutils literal notranslate"><span class="pre">8.5.0</span></code> (or <code class="docutils literal notranslate"><span class="pre">0.8.5</span></code>) means CANN 8.5; <code class="docutils literal notranslate"><span class="pre">9.0.0</span></code> (or
-<code class="docutils literal notranslate"><span class="pre">0.9.0</span></code>) means CANN 9.0.</p>
-</li>
-<li><p>List available hcomm tags from the <a class="reference external" href="https://gitcode.com/cann/hcomm">hcomm repository</a> and check out the tag that matches the
-CANN version <strong>before</strong> running <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span></code>:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nb">cd</span><span class="w"> </span>third_party/hcomm
-</span><span id="line-2">git<span class="w"> </span>fetch<span class="w"> </span>--tags
-</span><span id="line-3">git<span class="w"> </span>checkout<span class="w"> </span>v8.5.0<span class="w">   </span><span class="c1"># CANN 8.5.x; use the matching tag</span>
-</span><span id="line-4"><span class="nb">cd</span><span class="w"> </span>../..
-</span></code></pre></div>
-</div>
-</li>
-<li><p>If you switch (or roll back) the submodule, always rebuild:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">pip<span class="w"> </span>install<span class="w"> </span>-v<span class="w"> </span>--no-build-isolation<span class="w"> </span>-e<span class="w"> </span>.
-</span></code></pre></div>
-</div>
-</li>
-</ol>
-<p>Install the package:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">pip<span class="w"> </span>install<span class="w"> </span>-v<span class="w"> </span>--no-build-isolation<span class="w"> </span>-e<span class="w"> </span>.
-</span></code></pre></div>
-</div>
-</section>
-<section id="verify-the-installation">
-<h3>3.3 Verify the Installation<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#verify-the-installation" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#verify-the-installation'"><span>#</span></a></h3>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">pip<span class="w"> </span>show<span class="w"> </span>lmcache<span class="w"> </span>lmcache-ascend<span class="w">                       </span><span class="c1"># both installed editable</span>
-</span><span id="line-2">python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import lmcache_ascend"</span><span class="w">                    </span><span class="c1"># imports cleanly on the NPU host</span>
-</span><span id="line-3">lmcache<span class="w"> </span>server<span class="w"> </span>--help<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>supported-transfer-mode<span class="w">  </span><span class="c1"># lmcache_driven / engine_driven / auto</span>
-</span></code></pre></div>
-</div>
-</section>
+<section id="setup">
+<h2>1. Setup<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#setup" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#setup'"><span>#</span></a></h2>
+<p>Start the Ascend container as described in <a class="reference internal" href="mp_mode.html"><span class="doc">MP Mode on Ascend NPU</span></a> and install
+LMCache and LMCache-Ascend inside it as described in <a class="reference internal" href="index.html"><span class="doc">Ascend NPU</span></a>. This
+guide continues from a shell inside the container with both packages
+installed. Start the container with a <code class="docutils literal notranslate"><span class="pre">--shm-size</span></code> that covers the
+server's <code class="docutils literal notranslate"><span class="pre">--l1-size-gb</span></code>, because this mode attaches a named shared-memory
+pool.</p>
 </section>
 <section id="service-startup">
-<h2>4. Service Startup<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#service-startup" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#service-startup'"><span>#</span></a></h2>
+<h2>2. Service Startup<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#service-startup" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#service-startup'"><span>#</span></a></h2>
 <section id="start-the-lmcache-server">
-<h3>4.1 Start the LMCache Server<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#start-the-lmcache-server" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#start-the-lmcache-server'"><span>#</span></a></h3>
+<h3>2.1 Start the LMCache Server<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#start-the-lmcache-server" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#start-the-lmcache-server'"><span>#</span></a></h3>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>server<span class="w"> </span><span class="se">\</span>
 </span><span id="line-2"><span class="w">    </span>--chunk-size<span class="w"> </span><span class="m">128</span><span class="w"> </span><span class="se">\</span>
 </span><span id="line-3"><span class="w">    </span>--supported-transfer-mode<span class="w"> </span>engine_driven<span class="w"> </span><span class="se">\</span>
@@ -470,7 +349,7 @@ CANN version <strong>before</strong> running <code class="docutils literal notra
 </div>
 <p>Wait for readiness before starting vLLM:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">LMCache INFO: Checking if shm capacity is larger than L1 request
-</span><span id="line-2">LMCache INFO: LMCache grpc cache server is running on localhost:5555
+</span><span id="line-2">LMCache INFO: LMCache gRPC cache server is running on localhost:5555
 </span><span id="line-3">INFO:     Uvicorn running on http://127.0.0.1:8080
 </span></code></pre></div>
 </div>
@@ -485,7 +364,7 @@ token) so that it fits comfortably.</p></li>
 </ul>
 </section>
 <section id="start-vllm">
-<h3>4.2 Start vLLM<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#start-vllm" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#start-vllm'"><span>#</span></a></h3>
+<h3>2.2 Start vLLM<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#start-vllm" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#start-vllm'"><span>#</span></a></h3>
 <p>Example: Qwen3-32B, TP8 on 8 NPUs.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="ch">#!/bin/bash</span>
 </span><span id="line-2"><span class="nb">export</span><span class="w"> </span><span class="nv">ASCEND_RT_VISIBLE_DEVICES</span><span class="o">=</span><span class="m">0</span>,1,2,3,4,5,6,7
@@ -544,7 +423,7 @@ of vLLM's profiled budget.</p>
 </section>
 </section>
 <section id="verification">
-<h2>5. Verification<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#verification" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#verification'"><span>#</span></a></h2>
+<h2>3. Verification<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#verification" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#verification'"><span>#</span></a></h2>
 <p>Send the same long prompt twice with <code class="docutils literal notranslate"><span class="pre">temperature:</span> <span class="pre">0</span></code>:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">curl<span class="w"> </span>-s<span class="w"> </span>http://localhost:8900/v1/chat/completions<span class="w"> </span><span class="se">\</span>
 </span><span id="line-2"><span class="w">    </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
@@ -581,20 +460,13 @@ for this single-format model.</p></li>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
-<li><a :data-current="activeSection === '#environment-preparation'" class="reference internal" href="#environment-preparation">1. Environment Preparation</a></li>
-<li><a :data-current="activeSection === '#docker-container-startup'" class="reference internal" href="#docker-container-startup">2. Docker Container Startup</a></li>
-<li><a :data-current="activeSection === '#install-from-source-inside-the-container'" class="reference internal" href="#install-from-source-inside-the-container">3. Install from Source (Inside the Container)</a><ul>
-<li><a :data-current="activeSection === '#install-lmcache'" class="reference internal" href="#install-lmcache">3.1 Install LMCache</a></li>
-<li><a :data-current="activeSection === '#install-lmcache-ascend'" class="reference internal" href="#install-lmcache-ascend">3.2 Install LMCache-Ascend</a></li>
-<li><a :data-current="activeSection === '#verify-the-installation'" class="reference internal" href="#verify-the-installation">3.3 Verify the Installation</a></li>
+<li><a :data-current="activeSection === '#setup'" class="reference internal" href="#setup">1. Setup</a></li>
+<li><a :data-current="activeSection === '#service-startup'" class="reference internal" href="#service-startup">2. Service Startup</a><ul>
+<li><a :data-current="activeSection === '#start-the-lmcache-server'" class="reference internal" href="#start-the-lmcache-server">2.1 Start the LMCache Server</a></li>
+<li><a :data-current="activeSection === '#start-vllm'" class="reference internal" href="#start-vllm">2.2 Start vLLM</a></li>
 </ul>
 </li>
-<li><a :data-current="activeSection === '#service-startup'" class="reference internal" href="#service-startup">4. Service Startup</a><ul>
-<li><a :data-current="activeSection === '#start-the-lmcache-server'" class="reference internal" href="#start-the-lmcache-server">4.1 Start the LMCache Server</a></li>
-<li><a :data-current="activeSection === '#start-vllm'" class="reference internal" href="#start-vllm">4.2 Start vLLM</a></li>
-</ul>
-</li>
-<li><a :data-current="activeSection === '#verification'" class="reference internal" href="#verification">5. Verification</a></li>
+<li><a :data-current="activeSection === '#verification'" class="reference internal" href="#verification">3. Verification</a></li>
 </ul>
 </div>
 </aside>
