@@ -301,10 +301,65 @@
 <div id="content" role="main">
 <section id="xpu">
 <h1>XPU<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#xpu"><span>#</span></a></h1>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>Device-specific documentation will be added by the backend maintainers.</p>
+<section id="vllm-on-intel-xpu">
+<h2>vLLM on Intel XPU<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#vllm-on-intel-xpu" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#vllm-on-intel-xpu'"><span>#</span></a></h2>
+<p>LMCache supports vLLM on Intel XPU devices. The multiprocess XPU path ships KV
+tensors to the LMCache server through PyTorch storage IPC
+(<code class="docutils literal notranslate"><span class="pre">UntypedStorage._share_device_</span></code> / <code class="docutils literal notranslate"><span class="pre">_new_shared_device</span></code>) together with
+<code class="docutils literal notranslate"><span class="pre">torch.xpu.Event</span></code> interprocess handles. The handle path is opt-in
+and fail-closed; set this variable in both the vLLM worker and the LMCache
+server environments:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nb">export</span><span class="w"> </span><span class="nv">LMCACHE_XPU_HANDLE_TRANSFER</span><span class="o">=</span><span class="m">1</span>
+</span></code></pre></div>
 </div>
+<p>With the variable set and a torch build that provides the XPU storage IPC
+methods and an interprocess-capable <code class="docutils literal notranslate"><span class="pre">torch.xpu.Event</span></code>, the <code class="docutils literal notranslate"><span class="pre">auto</span></code> mode
+selects <code class="docutils literal notranslate"><span class="pre">lmcache_driven</span></code> for XPU. Otherwise <code class="docutils literal notranslate"><span class="pre">auto</span></code> stays on
+<code class="docutils literal notranslate"><span class="pre">engine_driven</span></code>. To require the handle path rather than fall back, request
+it explicitly:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nb">export</span><span class="w"> </span><span class="nv">LMCACHE_MP_TRANSFER_MODE</span><span class="o">=</span>lmcache_driven
+</span></code></pre></div>
+</div>
+<p>With <code class="docutils literal notranslate"><span class="pre">lmcache_driven</span></code> requested explicitly, startup fails with a capability
+error when the installed torch build lacks those APIs. It also fails when the
+LMCache server environment does not set <code class="docutils literal notranslate"><span class="pre">LMCACHE_XPU_HANDLE_TRANSFER=1</span></code>.
+Use the engine-driven compatibility path instead:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nb">unset</span><span class="w"> </span>LMCACHE_XPU_HANDLE_TRANSFER
+</span><span id="line-2"><span class="nb">export</span><span class="w"> </span><span class="nv">LMCACHE_MP_TRANSFER_MODE</span><span class="o">=</span>engine_driven
+</span></code></pre></div>
+</div>
+</section>
+<section id="deployment-precondition">
+<h2>Deployment precondition<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#deployment-precondition" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#deployment-precondition'"><span>#</span></a></h2>
+<p>SYCL IPC on Level Zero imports the worker’s allocation with <code class="docutils literal notranslate"><span class="pre">pidfd_getfd(2)</span></code>,
+which the kernel gates on ptrace access. Both processes must therefore run as
+the same user on one Linux host (5.6 or newer) in the same PID namespace.
+Under the default Yama <code class="docutils literal notranslate"><span class="pre">ptrace_scope=1</span></code> the worker must nominate the
+server as its permitted tracer, because the server is never the worker’s
+ancestor, not even when vLLM auto-starts it. Level Zero drivers from NEO
+25.35 do this themselves: when the vLLM XPU worker creates a context, the
+driver calls <code class="docutils literal notranslate"><span class="pre">prctl(PR_SET_PTRACER,</span> <span class="pre">PR_SET_PTRACER_ANY)</span></code>, so the LMCache
+server, external or auto-started, may call <code class="docutils literal notranslate"><span class="pre">pidfd_getfd</span></code> on the worker
+with no setting. <code class="docutils literal notranslate"><span class="pre">PR_SET_PTRACER_ANY</span></code> lets any process of the same user
+ptrace the worker, not only the LMCache server.</p>
+<p>To narrow that grant to the server alone, or on older drivers, start the
+standalone server first and pass its PID to vLLM; the worker then issues
+<code class="docutils literal notranslate"><span class="pre">prctl(PR_SET_PTRACER,</span> <span class="pre">&lt;pid&gt;)</span></code> before it exports any handle, replacing the
+driver’s grant:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache_server<span class="w"> </span>...<span class="w"> </span><span class="p">&amp;</span>
+</span><span id="line-2"><span class="nb">export</span><span class="w"> </span><span class="nv">LMCACHE_MP_SERVER_PID</span><span class="o">=</span><span class="nv">$!</span>
+</span></code></pre></div>
+</div>
+<p>On older drivers, set <code class="docutils literal notranslate"><span class="pre">LMCACHE_MP_SERVER_PID=any</span></code> when the PID is not
+knowable. That maps to <code class="docutils literal notranslate"><span class="pre">PR_SET_PTRACER_ANY</span></code>, with the same exposure as
+above: any process of the same user may ptrace this worker. Unlike lowering
+the host-wide <code class="docutils literal notranslate"><span class="pre">ptrace_scope</span></code>, other processes stay protected. Two caveats:
+the PID is interpreted in the worker’s PID namespace, and restarting the
+server invalidates the grant.</p>
+<p>For the same reason <code class="docutils literal notranslate"><span class="pre">isolated_ipc</span></code> is not supported on XPU, and LMCache
+rejects that combination at registration time rather than failing later
+during a transfer.</p>
+</section>
 </section>
 </div><div class="flex justify-between items-center pt-6 mt-12 border-t border-border gap-4">
 <div class="mr-auto">
@@ -323,7 +378,14 @@
 </svg>
 </a>
 </div>
-</div></div>
+</div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
+<div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
+<ul>
+<li><a :data-current="activeSection === '#vllm-on-intel-xpu'" class="reference internal" href="#vllm-on-intel-xpu">vLLM on Intel XPU</a></li>
+<li><a :data-current="activeSection === '#deployment-precondition'" class="reference internal" href="#deployment-precondition">Deployment precondition</a></li>
+</ul>
+</div>
+</aside>
 </main>
 </div>
 </div><footer class="py-6 border-t border-border md:py-0">
