@@ -1836,6 +1836,14 @@ for <code class="docutils literal notranslate"><span class="pre">POST</span> <sp
 (<code class="docutils literal notranslate"><span class="pre">l1</span></code> / <code class="docutils literal notranslate"><span class="pre">l2</span></code> / <code class="docutils literal notranslate"><span class="pre">all</span></code>) and <code class="docutils literal notranslate"><span class="pre">force</span></code>
 (bool, default <code class="docutils literal notranslate"><span class="pre">false</span></code>). When <code class="docutils literal notranslate"><span class="pre">force</span></code> is <code class="docutils literal notranslate"><span class="pre">true</span></code>, locked keys are deleted
 anyway (L1 read/write locks on the node and the coordinator's L2 pin set).</p>
+<p>Tags match exactly unless the coordinator sets a token-delete default.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>coordinator<span class="w"> </span>--extra-config<span class="w"> </span><span class="s1">'{"token_delete_optional_tags":["variant"]}'</span>
+</span></code></pre></div>
+</div>
+<p>A listed tag matches any stored value when omitted from the query's <code class="docutils literal notranslate"><span class="pre">tags</span></code>.
+Token requests can replace the default with <code class="docutils literal notranslate"><span class="pre">optional_tags</span></code>. Send <code class="docutils literal notranslate"><span class="pre">[]</span></code> for
+exact matching. Use tag names without <code class="docutils literal notranslate"><span class="pre">lmcache.tag.</span></code>. The <code class="docutils literal notranslate"><span class="pre">keys</span></code> form rejects
+<code class="docutils literal notranslate"><span class="pre">optional_tags</span></code>.</p>
 <p><strong>响应</strong> (<code class="docutils literal notranslate"><span class="pre">200</span> <span class="pre">OK</span></code>):</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="p">{</span><span class="nt">"instance_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"server-1"</span><span class="p">,</span><span class="w"> </span><span class="nt">"requested"</span><span class="p">:</span><span class="w"> </span><span class="mi">12</span><span class="p">,</span><span class="w"> </span><span class="nt">"affected"</span><span class="p">:</span><span class="w"> </span><span class="mi">24</span><span class="p">,</span><span class="w"> </span><span class="nt">"skipped"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"deleted"</span><span class="p">}</span>
 </span></code></pre></div>
@@ -1844,23 +1852,25 @@ anyway (L1 read/write locks on the node and the coordinator's L2 pin set).</p>
 chunks the keys name). A key names its chunk: it is expanded to every copy the
 coordinator's directory holds of that chunk in the key's parallel setup -- every
 object group and every kv rank of the same world size -- so any one of the
-chunk's keys removes the whole chunk, not one rank's share. If any copy is
-pinned, a non-force delete holds back every copy. The expanded keys are sent to
+chunk's keys removes the whole chunk, not one rank's share. When a non-force
+delete touches L2, a pin protects all ranks and groups with the same full set
+of tags. Other tag variants can still be deleted. The expanded keys are sent to
 the server in batches of at most 10,000, the most it accepts per request.
 <code class="docutils literal notranslate"><span class="pre">affected</span></code> and
 <code class="docutils literal notranslate"><span class="pre">skipped</span></code> are <strong>totals across the tiers acted on</strong>: <code class="docutils literal notranslate"><span class="pre">affected</span></code> counts L1 keys
 removed by the node plus L2 keys removed by the coordinator, and <code class="docutils literal notranslate"><span class="pre">skipped</span></code>
 counts L1 keys the node refused plus L2 keys held back for an L2 pin (non-force
 only). A chunk resident in both tiers (<code class="docutils literal notranslate"><span class="pre">tier=all</span></code>) contributes to both counts,
-so <code class="docutils literal notranslate"><span class="pre">affected</span></code> may be up to <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">x</span> <span class="pre">requested</span> <span class="pre">x</span> <span class="pre">world_size</span></code>. A sub-chunk
-sequence returns <code class="docutils literal notranslate"><span class="pre">status</span></code> <code class="docutils literal notranslate"><span class="pre">"noop"</span></code>.</p>
+so <code class="docutils literal notranslate"><span class="pre">affected</span></code> can exceed <code class="docutils literal notranslate"><span class="pre">requested</span></code>. A sub-chunk sequence returns
+<code class="docutils literal notranslate"><span class="pre">status</span></code> <code class="docutils literal notranslate"><span class="pre">"noop"</span></code>.</p>
 <p><strong>HTTP 状态码:</strong></p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">200</span></code>: 已删除（或为 <code class="docutils literal notranslate"><span class="pre">noop</span></code>）。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">404</span></code>：没有服务器在 <code class="docutils literal notranslate"><span class="pre">instance_id</span></code> 下注册。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">422</span></code>: request body fails field-level validation, supplies both or neither
 of <code class="docutils literal notranslate"><span class="pre">keys</span></code> / <code class="docutils literal notranslate"><span class="pre">token_ids</span></code>, omits <code class="docutils literal notranslate"><span class="pre">model_name</span></code> or <code class="docutils literal notranslate"><span class="pre">world_size</span></code> in the
-tokens form, or carries more than 10,000 keys.</p></li>
+tokens form, carries more than 10,000 keys, or supplies <code class="docutils literal notranslate"><span class="pre">optional_tags</span></code>
+with <code class="docutils literal notranslate"><span class="pre">keys</span></code> or with an invalid tag name.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">502</span></code>: the target server was unreachable or rejected a batch. Earlier
 batches stay deleted, and <code class="docutils literal notranslate"><span class="pre">detail</span></code> says how many keys were removed.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">503</span></code>: a forced delete removed the keys, but dropping their pins could not
