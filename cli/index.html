@@ -411,6 +411,40 @@ request trace offline (<code class="docutils literal notranslate"><span class="p
 <span class="pre">(ms)"</span></code>), while JSON uses machine-readable keys (e.g.
 <code class="docutils literal notranslate"><span class="pre">"round_trip_time_ms"</span></code>).</p>
 </section>
+<section id="authentication">
+<span id="cli-authentication"></span><h2>Authentication<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#authentication" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#authentication'"><span>#</span></a></h2>
+<p>When the MP server or coordinator is started with an API key, every route
+except its liveness check answers <code class="docutils literal notranslate"><span class="pre">401</span></code> without one. Every command that
+calls those services sends the key: as <code class="docutils literal notranslate"><span class="pre">Authorization:</span> <span class="pre">Bearer</span> <span class="pre">&lt;key&gt;</span></code> on
+HTTP requests, and as request-transport credentials on RPCs:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">describe</span> <span class="pre">kvcache</span></code>, <code class="docutils literal notranslate"><span class="pre">kvcache</span></code>, <code class="docutils literal notranslate"><span class="pre">quota</span></code>, and <code class="docutils literal notranslate"><span class="pre">query</span> <span class="pre">coordinator</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">bench</span> <span class="pre">engine</span></code> and <code class="docutils literal notranslate"><span class="pre">bench</span> <span class="pre">quality</span> <span class="pre">run</span></code>, on their requests to
+<code class="docutils literal notranslate"><span class="pre">--lmcache-url</span></code> and <code class="docutils literal notranslate"><span class="pre">--capture-blend-metrics</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">bench</span> <span class="pre">server</span></code>, on its RPCs to <code class="docutils literal notranslate"><span class="pre">--rpc-url</span></code> and its checksum queries
+to <code class="docutils literal notranslate"><span class="pre">--url</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">trace</span> <span class="pre">replay-events</span></code>, to <code class="docutils literal notranslate"><span class="pre">--coordinator-url</span></code>.</p></li>
+</ul>
+<p>The key is read from, in order:</p>
+<ol class="arabic simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">--api-key-file</span> <span class="pre">PATH</span></code> — a file holding one key.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">LMCACHE_API_KEY_FILE</span></code> or <code class="docutils literal notranslate"><span class="pre">LMCACHE_API_KEY</span></code> — the same variables the
+server and coordinator read, so one exported key serves both.</p></li>
+</ol>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nb">export</span><span class="w"> </span><span class="nv">LMCACHE_API_KEY_FILE</span><span class="o">=</span>/etc/lmcache/api-key
+</span><span id="line-2">lmcache<span class="w"> </span>describe<span class="w"> </span>kvcache<span class="w"> </span>--url<span class="w"> </span>http://localhost:8080
+</span><span id="line-3">lmcache<span class="w"> </span>quota<span class="w"> </span>list<span class="w"> </span>--url<span class="w"> </span>http://localhost:8080<span class="w"> </span>--api-key-file<span class="w"> </span>./api-key
+</span></code></pre></div>
+</div>
+<p>There is no flag that takes the key itself, so it stays out of shell history
+and process listings. Without a key, nothing is sent and an unauthenticated
+server works as before. A <code class="docutils literal notranslate"><span class="pre">401</span></code> names both ways to supply the key; an
+unreadable key file exits <code class="docutils literal notranslate"><span class="pre">2</span></code> before any request is sent.</p>
+<p>The key is never sent to an inference engine. <code class="docutils literal notranslate"><span class="pre">describe</span> <span class="pre">engine</span></code>,
+<code class="docutils literal notranslate"><span class="pre">query</span> <span class="pre">engine</span></code>, and <code class="docutils literal notranslate"><span class="pre">ping</span></code> do not take <code class="docutils literal notranslate"><span class="pre">--api-key-file</span></code>;
+<code class="docutils literal notranslate"><span class="pre">bench</span> <span class="pre">engine</span></code> and <code class="docutils literal notranslate"><span class="pre">bench</span> <span class="pre">quality</span> <span class="pre">run</span></code> send it only to the LMCache URL
+above (<code class="docutils literal notranslate"><span class="pre">bench</span> <span class="pre">engine</span></code> reads <code class="docutils literal notranslate"><span class="pre">OPENAI_API_KEY</span></code> for vLLM).</p>
+</section>
 <section id="adding-new-commands">
 <h2>Adding New Commands<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#adding-new-commands" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#adding-new-commands'"><span>#</span></a></h2>
 <p>New CLI subcommands are added by creating a <code class="docutils literal notranslate"><span class="pre">BaseCommand</span></code> subclass under
@@ -455,6 +489,7 @@ See <a class="reference internal" href="../developer_guide/cli.html"><span class
 <li><a :data-current="activeSection === '#installation'" class="reference internal" href="#installation">Installation</a></li>
 <li><a :data-current="activeSection === '#available-commands'" class="reference internal" href="#available-commands">Available Commands</a></li>
 <li><a :data-current="activeSection === '#output-formats'" class="reference internal" href="#output-formats">Output Formats</a></li>
+<li><a :data-current="activeSection === '#authentication'" class="reference internal" href="#authentication">Authentication</a></li>
 <li><a :data-current="activeSection === '#adding-new-commands'" class="reference internal" href="#adding-new-commands">Adding New Commands</a></li>
 </ul>
 </div>
