@@ -873,7 +873,14 @@ single-L1 interface. For placing L1 on CXL-attached memory see
 <td><p>Size of the L1 tier in GB. Sizes the pinned-DRAM L1 by default, or the
 GDS slab file when <code class="docutils literal notranslate"><span class="pre">--gds-l1-path</span></code> is set (see <em>GDS L1 Tier</em> below).</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-use-lazy</span></code> / <code class="docutils literal notranslate"><span class="pre">--no-l1-use-lazy</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--unfull-chunk-l1-size-gb</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+<td><p>Size in GB of a separate host DRAM pool that stores unfull chunks
+(the trailing partial chunks that <code class="docutils literal notranslate"><span class="pre">lmcache.mp.save_unfull_chunk</span></code>
+stores), in addition to <code class="docutils literal notranslate"><span class="pre">--l1-size-gb</span></code>. <code class="docutils literal notranslate"><span class="pre">0</span></code> (the default) creates
+no pool, and the server stores no unfull chunks.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-use-lazy</span></code> / <code class="docutils literal notranslate"><span class="pre">--no-l1-use-lazy</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 <td><p>Enable or disable lazy allocation for L1 memory.
 Pass <code class="docutils literal notranslate"><span class="pre">--l1-use-lazy</span></code> to enable (default) or
@@ -881,22 +888,22 @@ Pass <code class="docutils literal notranslate"><span class="pre">--l1-use-lazy<
 disables the SHM transfer pool: pass <code class="docutils literal notranslate"><span class="pre">--no-l1-use-lazy</span></code> whenever
 you set <code class="docutils literal notranslate"><span class="pre">--shm-name</span></code> for engine-driven workers.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-init-size-gb</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-init-size-gb</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">20</span></code></p></td>
 <td><p>Initial allocation size (GB) when using lazy allocation.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-align-bytes</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-align-bytes</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">4096</span></code></p></td>
 <td><p>Alignment size in bytes (default 4 KB).</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-use-hugepages</span></code> / <code class="docutils literal notranslate"><span class="pre">--no-l1-use-hugepages</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-use-hugepages</span></code> / <code class="docutils literal notranslate"><span class="pre">--no-l1-use-hugepages</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
 <td><p>Allocate the L1 pool from the 2 MiB hugepage pool instead of regular
 pinned memory. It requires pre-allocated hugepages
 (<code class="docutils literal notranslate"><span class="pre">sysctl</span> <span class="pre">vm.nr_hugepages</span></code>). Mutually exclusive with <code class="docutils literal notranslate"><span class="pre">--shm-name</span></code>
 and <code class="docutils literal notranslate"><span class="pre">--l1-use-lazy</span></code> (enabling it auto-disables lazy).</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-devdax-path</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-devdax-path</span></code></p></td>
 <td><p><em>(not set)</em></p></td>
 <td><p>Optional <code class="docutils literal notranslate"><span class="pre">/dev/dax*</span></code> device or mmap-able file to use as the L1
 backing arena.  When set, disable lazy allocation with
@@ -911,7 +918,7 @@ for example
 <span class="pre">--shm-name</span> <span class="pre">""</span></code>; find the node for a CXL region with <code class="docutils literal notranslate"><span class="pre">daxctl</span> <span class="pre">list</span></code>.
 See <em>Device-DAX / CXL L1</em> below.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-devdax-offset-gb</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-devdax-offset-gb</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
 <td><p>Offset into <code class="docutils literal notranslate"><span class="pre">--l1-devdax-path</span></code>, in GiB, where the L1 mapping starts.
 Lets several LMCache servers share one CXL device by mapping disjoint
@@ -920,7 +927,7 @@ The range must fit within the device, and offset and size must be
 multiples of the device alignment.
 <code class="docutils literal notranslate"><span class="pre">--l1-manager</span></code> key: <code class="docutils literal notranslate"><span class="pre">offset_gb</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-mlock</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--l1-mlock</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
 <td><p>ROCm and XPU only. <code class="docutils literal notranslate"><span class="pre">mlock</span></code> the DRAM L1 so memory compaction cannot
 migrate it. See <em>Locked L1 on ROCm and XPU</em> below. <code class="docutils literal notranslate"><span class="pre">--l1-manager</span></code> key: <code class="docutils literal notranslate"><span class="pre">mlock</span></code>.</p></td>
@@ -1586,8 +1593,9 @@ defaults to its unified block size, which the chunk is a multiple of;
 with a one-block chunk (Qwen3.8-27B: 832 tokens) only exact tails are
 then stored. Set a finer grid with <code class="docutils literal notranslate"><span class="pre">vllm</span> <span class="pre">serve</span> <span class="pre">--prefix-match-unit</span></code>
 (e.g. <code class="docutils literal notranslate"><span class="pre">32</span></code>; it must divide every KV cache group’s block size).
-Served from L1 only, never offloaded to L2; a server whose store
-policy is <code class="docutils literal notranslate"><span class="pre">skip_l1</span></code> stores no partial chunks. Requires the <code class="docutils literal notranslate"><span class="pre">lmcache_driven</span></code>
+Served from the server’s unfull-chunk L1 only, never offloaded to
+L2; the server needs <code class="docutils literal notranslate"><span class="pre">--unfull-chunk-l1-size-gb</span></code> above <code class="docutils literal notranslate"><span class="pre">0</span></code>,
+otherwise it stores no partial chunks. Requires the <code class="docutils literal notranslate"><span class="pre">lmcache_driven</span></code>
 transfer mode; not supported with <code class="docutils literal notranslate"><span class="pre">lmcache.mp.lazy_offload</span></code> or
 compressed-attention models with a per-request ring (DeepSeek-V4.1,
 GLM-5.3, Qwen3.8-Flash-Next) yet. With speculative decoding (EAGLE /
