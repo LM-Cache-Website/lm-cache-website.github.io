@@ -1011,6 +1011,18 @@ to load. Follow the
 <a class="reference external" href="https://github.com/xPU-IO/Phoenix/blob/main/doc/install.md">Phoenix installation guide</a>
 to build <code class="docutils literal notranslate"><span class="pre">libphoenix.so</span></code>, load the <code class="docutils literal notranslate"><span class="pre">phoenixfs</span></code> kernel module, and
 verify the installation.</p>
+<p><strong>OpenDS</strong> (<code class="docutils literal notranslate"><span class="pre">libopends_aisio.so</span></code>) is a fifth opt-in backend selected
+with <code class="docutils literal notranslate"><span class="pre">--gds-l1-backend</span> <span class="pre">opends</span></code>.
+<a class="reference external" href="https://github.com/xnvme/opends">OpenDS</a> is a vendor-neutral
+accelerator direct storage API modeled on cuFile. Its <code class="docutils literal notranslate"><span class="pre">aisio</span></code> backend moves
+data between NVMe and GPU memory by PCIe P2P DMA through xNVMe, with no kernel
+driver in the data path. LMCache needs OpenDS 0.3.0 or
+later and its <code class="docutils literal notranslate"><span class="pre">opends</span></code> Python package, which loads the library. Like cuFile
+it uses a filesystem slab: <code class="docutils literal notranslate"><span class="pre">--gds-l1-path</span></code> names an NVMe directory and the
+slab file can share the disk with other data. Unlike cuFile,
+LMCache does not create the slab file (see the note below). OpenDS
+registers only <code class="docutils literal notranslate"><span class="pre">O_DIRECT</span></code> descriptors, so
+<code class="docutils literal notranslate"><span class="pre">--no-gds-l1-use-direct-io</span></code> is rejected.</p>
 <p><strong>NDS</strong> (<code class="docutils literal notranslate"><span class="pre">libnds.so</span></code>) is the Ascend backend. Select it with
 <code class="docutils literal notranslate"><span class="pre">--gds-l1-backend</span> <span class="pre">nds</span></code>. <code class="docutils literal notranslate"><span class="pre">auto</span></code> selects it when <code class="docutils literal notranslate"><span class="pre">torch.npu</span></code> is available
 and no earlier backend is the default: a CUDA build claims cuFile, a ROCm
@@ -1063,6 +1075,43 @@ platform-matching <code class="docutils literal notranslate"><span class="pre">l
 GPUs; other platforms require a matching <code class="docutils literal notranslate"><span class="pre">libphoenix</span></code> build and are not
 yet tested.</p>
 </div>
+<div class="admonition note">
+<p class="admonition-title">备注</p>
+<p>OpenDS requires a CUDA PyTorch build, <code class="docutils literal notranslate"><span class="pre">libopends_aisio.so</span></code> reachable
+through the loader, and the <code class="docutils literal notranslate"><span class="pre">opends</span></code> Python package of the same OpenDS
+release. Install the package from the OpenDS source tree with
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&lt;opends&gt;/python</span></code>. The <code class="docutils literal notranslate"><span class="pre">opends</span></code> project on PyPI is a
+different one.</p>
+<p>The OpenDS stack must run before the LMCache server starts: xNVMe's
+<code class="docutils literal notranslate"><span class="pre">homi</span></code> holds the NVMe controller, <code class="docutils literal notranslate"><span class="pre">qublk</span></code> exports the drive for the
+slab's filesystem, and <code class="docutils literal notranslate"><span class="pre">xal-server</span></code> publishes that filesystem's extent
+index. <a class="reference external" href="https://github.com/xnvme/opends/tree/v0.3.0#getting-started">Getting started</a>
+in the OpenDS README lists what the machine needs and brings the stack up.
+The LMCache server takes the two variables that guide sets for an
+application, <code class="docutils literal notranslate"><span class="pre">OPENDS_XAL_SHM</span></code> and <code class="docutils literal notranslate"><span class="pre">OPENDS_HOMI_MNT</span></code>; the README also
+describes the other <code class="docutils literal notranslate"><span class="pre">OPENDS_*</span></code> settings (IO threads, queue depth, CPU
+mask). aisio captures the CUDA context current when the slab opens,
+PyTorch's primary context, and accepts IO from every thread on it.</p>
+<p>aisio reads through the extent index that <code class="docutils literal notranslate"><span class="pre">xal-server</span></code> takes when it
+starts, and blocks allocated later are not in it. LMCache therefore opens
+an existing slab and never creates or resizes one. Preallocate
+<code class="docutils literal notranslate"><span class="pre">&lt;path&gt;/lmcache_gds_slab.bin</span></code> at the size of <code class="docutils literal notranslate"><span class="pre">--l1-size-gb</span></code> before the
+step of that guide that starts <code class="docutils literal notranslate"><span class="pre">xal-server</span></code>, or restart <code class="docutils literal notranslate"><span class="pre">xal-server</span></code>
+afterwards. The slab stays usable across restarts until its size changes.
+With the drive mounted at <code class="docutils literal notranslate"><span class="pre">/mnt/nvme</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="c1"># before xal-server starts</span>
+</span><span id="line-2">fallocate<span class="w"> </span>-l<span class="w"> </span>100G<span class="w"> </span>/mnt/nvme/lmcache/lmcache_gds_slab.bin
+</span><span id="line-3">
+</span><span id="line-4"><span class="c1"># with the stack up</span>
+</span><span id="line-5"><span class="nb">export</span><span class="w"> </span><span class="nv">OPENDS_XAL_SHM</span><span class="o">=</span>/xal_dev0<span class="w"> </span><span class="nv">OPENDS_HOMI_MNT</span><span class="o">=</span>/mnt/nvme
+</span><span id="line-6">lmcache<span class="w"> </span>server<span class="w"> </span>--l1-size-gb<span class="w"> </span><span class="m">100</span><span class="w"> </span>--eviction-policy<span class="w"> </span>LRU<span class="w"> </span><span class="se">\</span>
+</span><span id="line-7"><span class="w">    </span>--gds-l1-path<span class="w"> </span>/mnt/nvme/lmcache<span class="w"> </span>--gds-l1-backend<span class="w"> </span>opends
+</span></code></pre></div>
+</div>
+<p>This is a limit of the current OpenDS release. Once OpenDS resolves the
+extents of a file when the file is used, LMCache can create the slab
+itself, as it does for the other file backends.</p>
+</div>
 <table class="docutils align-default">
 <colgroup>
 <col style="width: 30.0%"/>
@@ -1080,20 +1129,21 @@ yet tested.</p>
 <td><p>未设置</p></td>
 <td><p>NVMe directory for the GDS L1 slab, or the raw device path when
 <code class="docutils literal notranslate"><span class="pre">--gds-l1-backend</span> <span class="pre">ugds</span></code> is used. Setting this enables the GDS L1
-tier. cuFile, hipFile, phx, and NDS keep one shared slab per process
-at <code class="docutils literal notranslate"><span class="pre">&lt;path&gt;/lmcache_gds_slab.bin</span></code>.</p></td>
+tier. cuFile, hipFile, phx, NDS, and OpenDS keep one shared slab per
+process at <code class="docutils literal notranslate"><span class="pre">&lt;path&gt;/lmcache_gds_slab.bin</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--gds-l1-backend</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">auto</span></code></p></td>
 <td><p>GDS implementation: <code class="docutils literal notranslate"><span class="pre">auto</span></code>, <code class="docutils literal notranslate"><span class="pre">cufile</span></code>, <code class="docutils literal notranslate"><span class="pre">hipfile</span></code>, <code class="docutils literal notranslate"><span class="pre">mufile</span></code>,
-<code class="docutils literal notranslate"><span class="pre">nds</span></code>, <code class="docutils literal notranslate"><span class="pre">ugds</span></code>, or <code class="docutils literal notranslate"><span class="pre">phx</span></code>. <code class="docutils literal notranslate"><span class="pre">auto</span></code> selects cuFile on CUDA,
-hipFile on ROCm, muFile on MUSA, and NDS on Ascend when none of
+<code class="docutils literal notranslate"><span class="pre">nds</span></code>, <code class="docutils literal notranslate"><span class="pre">ugds</span></code>, <code class="docutils literal notranslate"><span class="pre">phx</span></code>, or <code class="docutils literal notranslate"><span class="pre">opends</span></code>. <code class="docutils literal notranslate"><span class="pre">auto</span></code> selects cuFile on
+CUDA, hipFile on ROCm, muFile on MUSA, and NDS on Ascend when none of
 those builds is the default.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--gds-l1-use-direct-io</span></code> / <code class="docutils literal notranslate"><span class="pre">--no-gds-l1-use-direct-io</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 <td><p>Open the slab with <code class="docutils literal notranslate"><span class="pre">O_DIRECT</span></code> (required for the GDS DMA fast path on
-ext4). Ignored by <code class="docutils literal notranslate"><span class="pre">ugds</span></code>, whose IO bypasses the kernel entirely.</p></td>
+ext4). Ignored by <code class="docutils literal notranslate"><span class="pre">ugds</span></code>, whose IO bypasses the kernel entirely;
+required by <code class="docutils literal notranslate"><span class="pre">opends</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--gds-l1-io-concurrency</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>

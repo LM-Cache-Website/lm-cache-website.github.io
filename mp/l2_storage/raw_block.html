@@ -320,9 +320,13 @@ the Rust wheel’s version, so pin it yourself to guarantee a matching pair:</p>
 </div>
 <p><strong>Required fields:</strong></p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">device_path</span></code>: Raw device path or pre-sized file path.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">slot_bytes</span></code>: Fixed slot size in bytes. Must be aligned to <code class="docutils literal notranslate"><span class="pre">block_align</span></code>.</p></li>
 </ul>
+<p><code class="docutils literal notranslate"><span class="pre">device_path</span></code> is required for <code class="docutils literal notranslate"><span class="pre">io_engine="posix"</span></code> and
+<code class="docutils literal notranslate"><span class="pre">io_engine="io_uring"</span></code> (raw device path or pre-sized file path). It is optional
+for <code class="docutils literal notranslate"><span class="pre">io_engine="spdk"</span></code>, where SPDK connects the NVMe target from
+<code class="docutils literal notranslate"><span class="pre">spdk_transport_type</span></code> / <code class="docutils literal notranslate"><span class="pre">spdk_target_ip</span></code> / <code class="docutils literal notranslate"><span class="pre">spdk_target_port</span></code> /
+<code class="docutils literal notranslate"><span class="pre">spdk_target_nqn</span></code> (or the PCIe address) instead of a host path.</p>
 <p><strong>Optional fields:</strong></p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">capacity_bytes</span></code>: Optional cap on the usable device bytes. Default <code class="docutils literal notranslate"><span class="pre">0</span></code>
@@ -349,9 +353,10 @@ in-memory index instead.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">enable_zero_copy</span></code>: Try aligned direct-buffer I/O when possible. With
 <code class="docutils literal notranslate"><span class="pre">io_engine="io_uring"</span></code>, also try to register eligible L1 memory as fixed
 buffers.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">io_engine</span></code>: Rust raw-block I/O engine. Valid values are <code class="docutils literal notranslate"><span class="pre">"posix"</span></code>
+<li><p><code class="docutils literal notranslate"><span class="pre">io_engine</span></code>: Raw-block I/O engine. Valid values are <code class="docutils literal notranslate"><span class="pre">"posix"</span></code>
 (default synchronous <code class="docutils literal notranslate"><span class="pre">pread</span></code>/<code class="docutils literal notranslate"><span class="pre">pwrite</span></code> path), <code class="docutils literal notranslate"><span class="pre">"io_uring"</span></code> (direct Rust
-io_uring syscall path).</p></li>
+io_uring syscall path), and <code class="docutils literal notranslate"><span class="pre">"spdk"</span></code> (SPDK/DPDK-based NVMe-oF or PCIe NVMe
+with DMA-safe hugepage memory; see the notes below).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">use_uring_cmd</span></code>: Enable NVMe passthrough via io_uring command interface
 for direct device access. Requires <code class="docutils literal notranslate"><span class="pre">io_engine="io_uring"</span></code> and NVMe
 character device node (e.g., <code class="docutils literal notranslate"><span class="pre">/dev/ng0n1</span></code>).</p></li>
@@ -383,10 +388,27 @@ otherwise.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">meta_checkpoint_placement_id</span></code>: Optional non-zero placement identifier for
 metadata checkpoint payload/header writes. Omit it to keep checkpoint writes
 on default NVMe placement.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">num_store_workers</span></code> / <code class="docutils literal notranslate"><span class="pre">num_lookup_workers</span></code> / <code class="docutils literal notranslate"><span class="pre">num_load_workers</span></code>:
-Worker-thread counts for each operation type.</p></li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">num_store_workers</span></code> / <code class="docutils literal notranslate"><span class="pre">num_lookup_workers</span></code> / <code class="docutils literal notranslate"><span class="pre">num_load_workers</span></code>:</dt><dd><p>Worker-thread counts for each operation type.</p>
+</dd>
+</dl>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">spdk_transport_type</span></code>: SPDK NVMe transport type. <code class="docutils literal notranslate"><span class="pre">"pcie"</span></code> for local
+NVMe devices, <code class="docutils literal notranslate"><span class="pre">"tcp"</span></code> for NVMe-oF over TCP, <code class="docutils literal notranslate"><span class="pre">"rdma"</span></code> for NVMe-oF over
+RDMA (default <code class="docutils literal notranslate"><span class="pre">"tcp"</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">spdk_target_ip</span></code>: SPDK target address. The TCP IP for <code class="docutils literal notranslate"><span class="pre">"tcp"</span></code>, or the
+PCIe address (e.g., <code class="docutils literal notranslate"><span class="pre">"0000:01:00.0"</span></code>) for <code class="docutils literal notranslate"><span class="pre">"pcie"</span></code> (default
+<code class="docutils literal notranslate"><span class="pre">"127.0.0.1"</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">spdk_target_port</span></code>: SPDK target port for NVMe-oF transports (TCP and RDMA,
+default <code class="docutils literal notranslate"><span class="pre">"4420"</span></code>). Not used for local PCIe devices.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">spdk_target_nqn</span></code>: SPDK NVMe Qualified Name for the target subsystem
+(default <code class="docutils literal notranslate"><span class="pre">"nqn.2016-06.io.spdk:cnode1"</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">spdk_core_mask</span></code>: Hex core mask for SPDK poller cores (e.g., <code class="docutils literal notranslate"><span class="pre">"0x3f"</span></code>;
+an empty value is rejected). Worker cores are derived from this mask only.</p></li>
 </ul>
-<p><strong>Notes:</strong></p>
+<blockquote>
+<div><p><strong>Notes:</strong></p>
+</div></blockquote>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">raw_block</span></code> is a server-owned MP adapter. It does <strong>not</strong> support
 per-TP device-path mappings in MP mode.</p></li>
@@ -397,8 +419,8 @@ L2 eviction controller or explicit <code class="docutils literal notranslate"><s
 <li><p>header recovery dispatches by the engine’s <code class="docutils literal notranslate"><span class="pre">max_batch_size</span></code>. Engines with
 <code class="docutils literal notranslate"><span class="pre">max_batch_size</span> <span class="pre">==</span> <span class="pre">1</span></code> (such as posix) validate per-slot headers with an
 internal pool of 8 reader threads, while engines with <code class="docutils literal notranslate"><span class="pre">max_batch_size</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>
-(such as io_uring including <code class="docutils literal notranslate"><span class="pre">io_uring_cmd</span></code>) read the same headers through
-the shared batched path in <code class="docutils literal notranslate"><span class="pre">max_batch_size</span></code>-sized chunks.</p></li>
+(such as io_uring including <code class="docutils literal notranslate"><span class="pre">io_uring_cmd</span></code>, and spdk) read the same headers
+through the shared batched path in <code class="docutils literal notranslate"><span class="pre">max_batch_size</span></code>-sized chunks.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">slot_bytes</span></code>, <code class="docutils literal notranslate"><span class="pre">header_bytes</span></code>, and <code class="docutils literal notranslate"><span class="pre">meta_total_bytes</span></code> must be multiples
 of <code class="docutils literal notranslate"><span class="pre">block_align</span></code>.</p></li>
 <li><p>If <code class="docutils literal notranslate"><span class="pre">use_odirect</span></code> or <code class="docutils literal notranslate"><span class="pre">use_uring_cmd</span></code> is enabled, the server’s
@@ -463,8 +485,28 @@ After recovery, free slots have no recorded affinity until they are reused.</p><
 <li><p>Store and retrieve requests must use the same <code class="docutils literal notranslate"><span class="pre">cache_salt</span></code> to address the
 same object. This is the normal LMCache key identity rule; FDP placement is a
 write directive and is not used to locate data on reads.</p></li>
-<li><p>Metadata checkpoint writes use <code class="docutils literal notranslate"><span class="pre">meta_checkpoint_placement_id</span></code> when
-configured, otherwise they use default NVMe placement with no directive.</p></li>
+<li><dl class="simple">
+<dt>Metadata checkpoint writes use <code class="docutils literal notranslate"><span class="pre">meta_checkpoint_placement_id</span></code> when</dt><dd><p>configured, otherwise they use default NVMe placement with no directive.</p>
+</dd>
+</dl>
+</li>
+<li><p>For <code class="docutils literal notranslate"><span class="pre">io_engine="spdk"</span></code>, <code class="docutils literal notranslate"><span class="pre">device_path</span></code> is optional: NVMe-oF targets are
+connected by SPDK using <code class="docutils literal notranslate"><span class="pre">spdk_transport_type</span></code> / <code class="docutils literal notranslate"><span class="pre">spdk_target_ip</span></code> /
+<code class="docutils literal notranslate"><span class="pre">spdk_target_nqn</span></code>; local PCIe devices are addressed by PCIe address.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">io_engine="spdk"</span></code> requires the SPDK/DPDK shared library and <strong>hugepages</strong>.
+The storage manager forces <code class="docutils literal notranslate"><span class="pre">use_hugepages=True</span></code> for the L1 buffer and aligns
+it to 2 MiB boundaries so it can be registered for zero-copy PCIe DMA.</p></li>
+<li><p>SPDK reserves <strong>4096 MB (2048 × 2 MiB hugepages)</strong> from the same OS hugepage
+pool that backs the L1 buffer. Size the 2 MiB hugepage pool for the L1 payload
+<strong>plus</strong> this reservation; the storage manager validates the combined demand
+at startup and fails fast with a clear error (naming the required
+<code class="docutils literal notranslate"><span class="pre">vm.nr_hugepages</span></code>) if the free pool is short.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">LMCACHE_SPDK_IO_CONCURRENCY_FACTOR</span></code> tunes SPDK submit chunk sizing. It is
+the divisor applied to the device-reported queue depth when computing the
+largest chunk a single submit may carry (default <code class="docutils literal notranslate"><span class="pre">2</span></code>); raise it for smaller,
+numerous chunks that spread I/O over more concurrent submissions, or lower it
+for larger chunks. The value is read once at import time, so set it before
+starting the server.</p></li>
 </ul>
 <p><strong>Fixed-buffer registration and memlock:</strong></p>
 <p>With <code class="docutils literal notranslate"><span class="pre">io_engine="io_uring"</span></code> and <code class="docutils literal notranslate"><span class="pre">enable_zero_copy=true</span></code>, the adapter
@@ -546,8 +588,14 @@ A bare <code class="docutils literal notranslate"><span class="pre">127.0.0.1:55
 </span><span id="line-16"><span class="c1"># With FDP discovery only, keeping KV data writes on default NVMe placement</span>
 </span><span id="line-17">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "raw_block", "device_path": "/dev/ng0n1", "slot_bytes": 1048576, "io_engine": "io_uring", "use_uring_cmd": true, "fdp_enabled": true, "fdp_data_placement_policy": "none", "use_odirect": false}'</span>
 </span><span id="line-18">
-</span><span id="line-19"><span class="c1"># With eviction</span>
-</span><span id="line-20">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "raw_block", "device_path": "/dev/nvme0n1", "slot_bytes": 1048576, "load_checkpoint_on_init": false, "eviction": {"eviction_policy": "LRU", "trigger_watermark": 0.9, "eviction_ratio": 0.1}}'</span>
+</span><span id="line-19"><span class="c1"># With the SPDK I/O engine over NVMe-oF (TCP); the device_path is optional</span>
+</span><span id="line-20">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "raw_block", "slot_bytes": 1048576, "io_engine": "spdk", "spdk_transport_type": "tcp", "spdk_target_ip": "192.168.1.1", "spdk_target_port": "4420", "spdk_target_nqn": "nqn.2016-06.io.spdk:cnode1"}'</span>
+</span><span id="line-21">
+</span><span id="line-22"><span class="c1"># With the SPDK I/O engine for a local PCIe NVMe device</span>
+</span><span id="line-23">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "raw_block", "slot_bytes": 1048576, "io_engine": "spdk", "spdk_transport_type": "pcie", "spdk_target_ip": "0000:01:00.0"}'</span>
+</span><span id="line-24">
+</span><span id="line-25"><span class="c1"># With eviction</span>
+</span><span id="line-26">--l2-adapter<span class="w"> </span><span class="s1">'{"type": "raw_block", "device_path": "/dev/nvme0n1", "slot_bytes": 1048576, "load_checkpoint_on_init": false, "eviction": {"eviction_policy": "LRU", "trigger_watermark": 0.9, "eviction_ratio": 0.1}}'</span>
 </span></code></pre></div>
 </div>
 <p><strong>Failure handling and shutdown:</strong></p>
@@ -556,6 +604,16 @@ retry after completion progress or 1–100 ms exponential backoff. Permanent
 errors, or 30 seconds without submission or completion progress, mark the
 worker unhealthy and stop new native I/O. The core status exposes the failure
 reason as <code class="docutils literal notranslate"><span class="pre">worker_error</span></code>.</p>
+<p>This submit-worker retry and worker-error model is a property of the Linux
+<code class="docutils literal notranslate"><span class="pre">io_uring</span></code> submission/completion queues and their polling worker, so it applies
+to <code class="docutils literal notranslate"><span class="pre">posix</span></code>/<code class="docutils literal notranslate"><span class="pre">io_uring</span></code>/<code class="docutils literal notranslate"><span class="pre">io_uring_cmd</span></code>. The <code class="docutils literal notranslate"><span class="pre">spdk</span></code> engine instead drives
+I/O synchronously through the C++/SPDK workers it launches at init
+(<code class="docutils literal notranslate"><span class="pre">launch_spdk_workers</span></code>); it reports no terminal worker error (its
+<code class="docutils literal notranslate"><span class="pre">worker_error</span></code> is always empty), so the core stays healthy until close, and a
+per-request SPDK I/O failure surfaces as an exception from the blocking
+write/read call that the task’s finish callback catches and reports as a failed
+store/load result for that task only — without marking the engine failed or
+triggering the known-worker-failure path (all-zero lookup/load bitmaps).</p>
 <p>On an initialized MP adapter with <code class="docutils literal notranslate"><span class="pre">io_engine="io_uring"</span></code> and
 <code class="docutils literal notranslate"><span class="pre">use_uring_cmd=true</span></code>, a read completion with NVMe SCT 2 / SC 0x81
 confirms an Unrecovered Read Error (UECC). The status mask ignores CRD,
