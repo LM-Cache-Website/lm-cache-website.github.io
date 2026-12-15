@@ -308,11 +308,11 @@
 <p>An L2 adapter backed by the native C++ Mooncake Store connector.  Uses
 <a class="reference external" href="https://github.com/kvcache-ai/Mooncake">Mooncake</a> for high-performance
 distributed KV cache storage with RDMA support.</p>
-<p>When Mooncake is configured with <code class="docutils literal notranslate"><span class="pre">"protocol":</span> <span class="pre">"rdma"</span></code>, LMCache must also
-have a valid contiguous L1 memory region available.  The distributed storage
+<p>When the client uses RDMA or requests NVMe-oF replicas, LMCache requires
+a contiguous L1 memory region for registration.  The distributed storage
 manager passes this L1 memory descriptor to the adapter factory automatically
 in MP mode.  If the descriptor is missing or invalid, adapter creation fails
-with <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> instead of silently falling back to a non-RDMA path.</p>
+with <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
 <p><strong>Prerequisites – Building with Mooncake support:</strong></p>
 <p>The Mooncake extension is <strong>not</strong> built by default.  You must explicitly
 enable it:</p>
@@ -354,9 +354,15 @@ keys — you can configure only the lanes that need dedicated pools.</p>
 </li>
 </ul>
 <p><strong>Mooncake fields:</strong></p>
-<p>All other keys in the JSON config (except <code class="docutils literal notranslate"><span class="pre">type</span></code>, <code class="docutils literal notranslate"><span class="pre">num_workers</span></code>,
-<code class="docutils literal notranslate"><span class="pre">per_op_workers</span></code>, and <code class="docutils literal notranslate"><span class="pre">eviction</span></code>) are forwarded <strong>as-is</strong> to Mooncake’s
-<code class="docutils literal notranslate"><span class="pre">setup_internal(ConfigDict)</span></code>.  Refer to the
+<p>Set <code class="docutils literal notranslate"><span class="pre">replica_num</span></code> for memory replicas and <code class="docutils literal notranslate"><span class="pre">nof_replica_num</span></code> for NVMe-oF
+SSD replicas. These non-negative integer counts apply to both individual and
+batch writes. Omitted counts use the SDK defaults (one memory replica and zero
+SSD replicas). At least one count must be positive. Positive NoF counts
+require a configured NoF pool and a Mooncake SDK built with NoF.
+Compile the LMCache native Mooncake extension with the matching
+<code class="docutils literal notranslate"><span class="pre">-DUSE_NOF</span></code> compiler flag.</p>
+<p>The connector forwards the remaining SDK settings to Mooncake’s
+<code class="docutils literal notranslate"><span class="pre">setup_internal(ConfigDict)</span></code>. Refer to the
 <a class="reference external" href="https://github.com/kvcache-ai/Mooncake">Mooncake documentation</a>
 for available setup keys (e.g., <code class="docutils literal notranslate"><span class="pre">local_hostname</span></code>,
 <code class="docutils literal notranslate"><span class="pre">metadata_server</span></code>, <code class="docutils literal notranslate"><span class="pre">master_server_addr</span></code>, <code class="docutils literal notranslate"><span class="pre">protocol</span></code>,
@@ -389,6 +395,49 @@ for available setup keys (e.g., <code class="docutils literal notranslate"><span
 </span><span id="line-25"><span class="s1">}'</span>
 </span></code></pre></div>
 </div>
+<p><strong>SSD-only example (NVMe-oF over RDMA):</strong></p>
+<p>Reserve at least 1 GiB of free 2 MiB HugeTLB pages on the client for this
+example. Replace the client IP, master and metadata addresses, and RDMA
+device with those of your deployment. The server allocates a private L1 at
+startup and registers it before the first write. Leave <code class="docutils literal notranslate"><span class="pre">--shm-name</span></code> empty
+when using this configuration.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>server<span class="w"> </span><span class="se">\</span>
+</span><span id="line-2"><span class="w">  </span>--supported-transfer-mode<span class="w"> </span>lmcache_driven<span class="w"> </span><span class="se">\</span>
+</span><span id="line-3"><span class="w">  </span>--l1-size-gb<span class="w"> </span><span class="m">1</span><span class="w"> </span>--no-l1-use-lazy<span class="w"> </span>--l1-use-hugepages<span class="w"> </span><span class="se">\</span>
+</span><span id="line-4"><span class="w">  </span>--eviction-policy<span class="w"> </span>LRU<span class="w"> </span><span class="se">\</span>
+</span><span id="line-5"><span class="w">  </span>--l2-adapter<span class="w"> </span><span class="s1">'{</span>
+</span><span id="line-6"><span class="s1">    "type": "mooncake_store",</span>
+</span><span id="line-7"><span class="s1">    "local_hostname": "192.0.2.10",</span>
+</span><span id="line-8"><span class="s1">    "metadata_server": "http://192.0.2.20:8080/metadata",</span>
+</span><span id="line-9"><span class="s1">    "master_server_addr": "192.0.2.20:50051",</span>
+</span><span id="line-10"><span class="s1">    "protocol": "rdma",</span>
+</span><span id="line-11"><span class="s1">    "rdma_devices": "mlx5_0",</span>
+</span><span id="line-12"><span class="s1">    "global_segment_size": "0",</span>
+</span><span id="line-13"><span class="s1">    "local_buffer_size": "0",</span>
+</span><span id="line-14"><span class="s1">    "replica_num": 0,</span>
+</span><span id="line-15"><span class="s1">    "nof_replica_num": 1</span>
+</span><span id="line-16"><span class="s1">  }'</span>
+</span></code></pre></div>
+</div>
+<p>To use TCP for the Mooncake Transfer Engine, change <code class="docutils literal notranslate"><span class="pre">"protocol":</span> <span class="pre">"rdma"</span></code> to
+<code class="docutils literal notranslate"><span class="pre">"protocol":</span> <span class="pre">"tcp"</span></code> and omit <code class="docutils literal notranslate"><span class="pre">rdma_devices</span></code>. Omitting <code class="docutils literal notranslate"><span class="pre">protocol</span></code> also
+selects TCP. In both cases LMCache still registers L1 for the SPDK initiator.
+The NVMe-oF target address and transport are configured separately. An SSD
+exported over NVMe/RDMA continues to use RDMA for SSD reads and writes.</p>
+<p>When the adapter starts, it queries the logical sector size of each mounted
+NoF namespace. Mooncake chooses the SSD after LMCache submits the buffer, so
+LMCache rounds writes to the largest sector size in the pool. For example,
+an 8 MiB KV chunk encrypted with <code class="docutils literal notranslate"><span class="pre">aesgcm</span></code> has an 8,388,637-byte frame.
+It occupies 8,389,120 bytes on a 512-byte-sector pool and 8,392,704 bytes
+on a pool containing a 4 KiB-sector SSD. Padding is zeroed before the write.</p>
+<p>Set <code class="docutils literal notranslate"><span class="pre">--l1-align-bytes</span></code> (default 4096) to a multiple of every target’s
+logical sector size. If the namespace list or sector sizes are unavailable
+(including when the master address is an HA discovery URI), LMCache logs
+a warning and writes the full aligned L1 slot. Recreate the adapter after
+adding a target with a larger sector size. Reads expose the full destination
+slot. For records written by older clients, the destination slot must be
+at least as large as the original padded record. Decryption uses the
+original frame length.</p>
 <p>For full Mooncake setup instructions (master service, metadata server,
 etc.), see <a class="reference external" href="https://github.com/kvcache-ai/Mooncake">Mooncake</a> .</p>
 <p><strong>RDMA notes:</strong></p>
@@ -397,7 +446,7 @@ etc.), see <a class="reference external" href="https://github.com/kvcache-ai/Moo
 <li><p>When using <code class="docutils literal notranslate"><span class="pre">protocol:</span> <span class="pre">"rdma"</span></code>, it is recommended to disable lazy L1
 allocation with <code class="docutils literal notranslate"><span class="pre">--no-l1-use-lazy</span></code> so the L1 buffer is fully allocated
 before Mooncake registers it.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">protocol:</span> <span class="pre">"tcp"</span></code> does not require L1 preregistration.</p></li>
+<li><p>TCP with only memory replicas does not require L1 preregistration.</p></li>
 <li><p>If Mooncake RDMA initialization fails at adapter creation time, verify that
 LMCache L1 memory is enabled and that the descriptor has a non-zero pointer
 and size.</p></li>
