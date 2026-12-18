@@ -408,15 +408,20 @@ the worker <code class="docutils literal notranslate"><span class="pre">--port</
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--p2p-transfer-engine</span> <span class="pre">ENGINE</span></code></p></td>
 <td><p>Transfer-channel implementation (default <code class="docutils literal notranslate"><span class="pre">nixl</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--enable-p2p-write</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--p2p-load-mode</span> <span class="pre">MODE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">l1</span></code> (default) copies a peer’s KV into the local L1 at lookup;
+<code class="docutils literal notranslate"><span class="pre">gdr</span></code> reads it straight into GPU memory at retrieve. See
+<a class="reference internal" href="#p2p-gpu-direct-borrowing"><span class="std std-ref">GPU-direct borrowing</span></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--enable-p2p-write</span></code></p></td>
 <td><p>Also store objects into peers’ memory once the local L1 fills up, and
 drop the local copy. Off by default. See <a class="reference internal" href="p2p_deployment.html"><span class="doc">P2P Deployment Scenarios</span></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--p2p-write-l1-usage-threshold</span> <span class="pre">FRACTION</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--p2p-write-l1-usage-threshold</span> <span class="pre">FRACTION</span></code></p></td>
 <td><p>Local DRAM L1 usage from which new objects go to a peer
 (default <code class="docutils literal notranslate"><span class="pre">0.7</span></code>). Only used with <code class="docutils literal notranslate"><span class="pre">--enable-p2p-write</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--p2p-store-timeout</span> <span class="pre">SECONDS</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--p2p-store-timeout</span> <span class="pre">SECONDS</span></code></p></td>
 <td><p>Deadline for a store into a peer before it counts as a failure
 (default <code class="docutils literal notranslate"><span class="pre">30</span></code>). Only used with <code class="docutils literal notranslate"><span class="pre">--enable-p2p-write</span></code>.</p></td>
 </tr>
@@ -434,6 +439,39 @@ alignment lets the transfer channel issue bigger, better-aligned RDMA reads
 and noticeably improves transfer performance. The default (4 KB) is fine for
 non-P2P deployments.</p>
 </div>
+</section>
+<section id="gpu-direct-borrowing">
+<span id="p2p-gpu-direct-borrowing"></span><h2>GPU-direct borrowing<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#gpu-direct-borrowing" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#gpu-direct-borrowing'"><span>#</span></a></h2>
+<p>With <code class="docutils literal notranslate"><span class="pre">--p2p-load-mode</span> <span class="pre">gdr</span></code> a server borrows a peer’s KV instead of copying
+it. The lookup leaves the bytes on the owner, which keeps its read lock; at
+retrieve the borrower reads them over the transfer channel straight into a
+GPU staging buffer and scatters them into the KV cache. Nothing is staged in
+the borrower’s DRAM L1.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">l1  (default):  lookup:   owner DRAM --RDMA--&gt; local L1
+</span><span id="line-2">                retrieve: local L1 --PCIe--&gt; GPU
+</span><span id="line-3">gdr:            lookup:   owner locks the KV; the borrower indexes it
+</span><span id="line-4">                retrieve: owner DRAM --RDMA--&gt; GPU
+</span></code></pre></div>
+</div>
+<p>Use it when the borrower’s L1 is small compared to what it reads from peers,
+or to save the copy through host memory. Requirements and limits:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">--p2p-transfer-engine</span> <span class="pre">nixl</span></code> and a network where GPUDirect RDMA works
+(the NIC must be able to write into GPU memory).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--enable-p2p-write</span></code> is refused: a borrowing server does not store into
+peers.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--grpc-server-mode</span> <span class="pre">sync</span></code> is refused: each retrieve waiting for its peer
+reads would hold one of its worker threads. The default server is fine.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--l1-read-ttl-seconds</span></code> must be more than 1 s above
+<code class="docutils literal notranslate"><span class="pre">--p2p-load-timeout</span></code>; the server refuses to start otherwise.</p></li>
+<li><p>Every server must use the same <code class="docutils literal notranslate"><span class="pre">--l1-read-ttl-seconds</span></code>. Nothing checks
+this: the borrower trusts its own TTL for how long a borrowed chunk stays
+valid, so a peer with a shorter TTL could reuse the bytes too early.</p></li>
+<li><p>When an engine connects, the borrower allocates a GPU staging buffer for
+its KV cache and registers it with the transfer channel: at least 512 MiB,
+more when two batches of chunks need more. If that fails, the engine’s
+registration is refused.</p></li>
+</ul>
 </section>
 <section id="transfer-engine-backends">
 <h2>Transfer engine backends<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#transfer-engine-backends" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#transfer-engine-backends'"><span>#</span></a></h2>
@@ -706,6 +744,7 @@ are not chained across multiple peers.</p></li>
 <li><a :data-current="activeSection === '#how-it-works'" class="reference internal" href="#how-it-works">How it works</a></li>
 <li><a :data-current="activeSection === '#requirements'" class="reference internal" href="#requirements">Requirements</a></li>
 <li><a :data-current="activeSection === '#configuration'" class="reference internal" href="#configuration">Configuration</a></li>
+<li><a :data-current="activeSection === '#gpu-direct-borrowing'" class="reference internal" href="#gpu-direct-borrowing">GPU-direct borrowing</a></li>
 <li><a :data-current="activeSection === '#transfer-engine-backends'" class="reference internal" href="#transfer-engine-backends">Transfer engine backends</a><ul>
 <li><a :data-current="activeSection === '#mooncake-transfer-engine'" class="reference internal" href="#mooncake-transfer-engine">Mooncake Transfer Engine</a></li>
 </ul>
