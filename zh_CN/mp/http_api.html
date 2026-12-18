@@ -1024,13 +1024,7 @@ ignored so the server can force-clear cached objects.</p></td>
 <span id="mp-http-l2-keys-api"></span><h2>缓存对象和预取<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#cache-objects-and-prefetch" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#cache-objects-and-prefetch'"><span>#</span></a></h2>
 <p>两个端点 — <code class="docutils literal notranslate"><span class="pre">DELETE</span> <span class="pre">/cache/objects</span></code> 和 <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/cache/objects</span></code> — 允许操作员从配置的缓存后端中清除键并列举当前驻留的内容。（要列举配置的后端本身，请在配置组中使用 <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/config/adapters</span></code>。）</p>
 <p>另一对 — <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/cache/prefetches</span></code> 和 <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/cache/prefetches/{request_id}</span></code> — 允许操作员（或协调者）**预热**节点的 L1 以便在流量到来之前从 L2 加载，并轮询加载直到完成；它们在本节末尾有文档说明。协调者提供了一个基于 <code class="docutils literal notranslate"><span class="pre">instance_id</span></code> 的变体 — 参见 <a class="reference internal" href="coordinator.html"><span class="doc">多服务器协调</span></a>。</p>
-<p>Both object endpoints take an optional <code class="docutils literal notranslate"><span class="pre">adapter</span></code> selector — a query
-parameter on <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/cache/objects</span></code> (<code class="docutils literal notranslate"><span class="pre">?adapter=&lt;type_name&gt;</span></code>) and a body
-field on <code class="docutils literal notranslate"><span class="pre">DELETE</span> <span class="pre">/cache/objects</span></code>. Omit it to target the <strong>primary</strong>
-(first-configured) adapter. When multiple adapters share a <code class="docutils literal notranslate"><span class="pre">type_name</span></code>,
-the first match wins. Use <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/config/adapters</span></code> to learn the valid
-selectors. A delete is addressed by the adapter's medium rather than by the
-adapter itself: see <code class="docutils literal notranslate"><span class="pre">DELETE</span> <span class="pre">/cache/objects</span></code> below.</p>
+<p>两个对象端点都接受一个可选的 <code class="docutils literal notranslate"><span class="pre">adapter</span></code> 选择器 — 在 <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/cache/objects</span></code> 上的查询参数（<code class="docutils literal notranslate"><span class="pre">?adapter=&lt;type_name&gt;</span></code>）和在 <code class="docutils literal notranslate"><span class="pre">DELETE</span> <span class="pre">/cache/objects</span></code> 上的主体字段。省略它将针对 <a href="#id1"><span class="problematic" id="id2">**</span></a>主要**（首次配置的）适配器。当多个适配器共享同一个 <code class="docutils literal notranslate"><span class="pre">type_name</span></code> 时，第一个匹配的适配器将生效。使用 <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/config/adapters</span></code> 来了解有效的选择器。</p>
 <p>这两个接口旨在用于操作员/管理员工作流程（“清除该用户的键”，“显示当前驻留的内容”，“在重命名后收集孤儿”）。它们**不**在推理数据路径上。</p>
 <p><code class="docutils literal notranslate"><span class="pre">DELETE</span> <span class="pre">/cache/objects</span></code> 从 L1、L2 或两者中删除，具体取决于其 <code class="docutils literal notranslate"><span class="pre">tier</span></code> 字段（默认为 <code class="docutils literal notranslate"><span class="pre">l2</span></code>）。<code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/cache/objects</span></code> 仅列出 L2。</p>
 <p>The coordinator's eviction loop uses <code class="docutils literal notranslate"><span class="pre">DELETE</span> <span class="pre">/cache/objects</span></code> automatically (see
@@ -1039,18 +1033,6 @@ usage is reserved for ad-hoc operator actions and debugging.</p>
 <section id="delete-cache-objects">
 <h3><code class="docutils literal notranslate"><span class="pre">DELETE</span> <span class="pre">/cache/objects</span></code><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#delete-cache-objects" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#delete-cache-objects'"><span>#</span></a></h3>
 <p>从 L1、L2 或两者（<code class="docutils literal notranslate"><span class="pre">tier</span></code>）中删除调用者提供的键列表。幂等：缺失的键会被静默跳过。L2 删除会跳过被正在进行的存储/加载任务锁定的键，因此活动传输不会被损坏；L1 删除会跳过被读/写锁定的键，除非设置了 <code class="docutils literal notranslate"><span class="pre">force</span></code>。阻塞适配器 I/O 在事件循环之外运行。当层级包含 L2 时，必须配置主要（或选择的）L2 适配器，否则返回 <code class="docutils literal notranslate"><span class="pre">503</span></code>；纯 <code class="docutils literal notranslate"><span class="pre">l1</span></code> 删除不需要适配器。</p>
-<p>An L1 delete covers every L1 manager. An L2 delete is addressed by the memory
-tags (segment and residency, for example local storage or remote storage) of
-the primary or selected adapter, and reaches <strong>every</strong> configured adapter that
-reports the same tags. With one adapter per medium this is the selected
-adapter only; two adapters on the same kind of medium both receive the delete.
-For example, on a node with S3 and Valkey (both remote storage), a delete with
-<code class="docutils literal notranslate"><span class="pre">"adapter":</span> <span class="pre">"s3"</span></code> also deletes the keys from Valkey. A later release is
-planned to extend memory tags, for example with custom extra tags, so that a
-delete can select one adapter exactly. An adapter whose delete fails is logged
-and skipped; the others still receive the delete.</p>
-<p>The call only accepts the delete: it does not report which keys were removed.
-Read the outcome from the delete events described below.</p>
 <p>Deletion is best effort. It does not wait for or cancel store or write-back
 tasks already in flight for these keys, so such a task can make a key resident
 again after the call returns. This also holds for <code class="docutils literal notranslate"><span class="pre">tier=all</span></code> and <code class="docutils literal notranslate"><span class="pre">force</span></code>.</p>
@@ -1109,24 +1091,16 @@ wire payloads. Tags are identity fields: names must be nonempty strings and
 values must be strings.</p>
 <p><strong>响应</strong> (<code class="docutils literal notranslate"><span class="pre">200</span> <span class="pre">OK</span></code>):</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="p">{</span>
-</span><span id="line-2"><span class="w">  </span><span class="nt">"accepted"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
-</span><span id="line-3"><span class="w">  </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="line-4"><span class="p">}</span>
+</span><span id="line-2"><span class="w">  </span><span class="nt">"deleted"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
+</span><span id="line-3"><span class="w">  </span><span class="nt">"skipped"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+</span><span id="line-4"><span class="w">  </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="line-5"><span class="p">}</span>
 </span></code></pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">accepted</span></code> is the number of keys handed to the storage for deletion. It is
-not a count of removed keys: a key that is absent, or kept because it is
-locked, is still counted. If the delete raises, the response is still <code class="docutils literal notranslate"><span class="pre">200</span></code>
-with <code class="docutils literal notranslate"><span class="pre">ok=false</span></code>, <code class="docutils literal notranslate"><span class="pre">accepted</span></code> <code class="docutils literal notranslate"><span class="pre">0</span></code> and an <code class="docutils literal notranslate"><span class="pre">error</span></code> field carrying the
-reason.</p>
-<div class="admonition note">
-<p class="admonition-title">备注</p>
-<p>Earlier releases returned <code class="docutils literal notranslate"><span class="pre">deleted</span></code> and <code class="docutils literal notranslate"><span class="pre">skipped</span></code> counts here. They are
-gone: deletions are reported only by the delete events.</p>
-</div>
+<p><code class="docutils literal notranslate"><span class="pre">deleted</span></code> 是在请求的层级中移除的总键数（L1 移除加上 L2 批量大小）；<code class="docutils literal notranslate"><span class="pre">skipped</span></code> 是因为被锁定而拒绝的 L1 键（仅限非强制）。在 L2 适配器失败时，响应仍然是 <code class="docutils literal notranslate"><span class="pre">200</span></code>，并且 <code class="docutils literal notranslate"><span class="pre">ok=false</span></code>，同时 <code class="docutils literal notranslate"><span class="pre">error</span></code> 字段携带原因。</p>
 <p><strong>HTTP 状态码:</strong></p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">200</span></code>: request accepted (check <code class="docutils literal notranslate"><span class="pre">ok</span></code>; <code class="docutils literal notranslate"><span class="pre">false</span></code> means the delete raised).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">200</span></code>: 请求已处理（检查 <code class="docutils literal notranslate"><span class="pre">ok</span></code> 以获取 L2 适配器的结果）。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">400</span></code>: 批量超出限制，或者一个键负载违反了 <code class="docutils literal notranslate"><span class="pre">ObjectKey</span></code> 不变式（错误的十六进制，<code class="docutils literal notranslate"><span class="pre">model_name</span></code> 中的 <code class="docutils literal notranslate"><span class="pre">@</span></code>，禁止的 <code class="docutils literal notranslate"><span class="pre">cache_salt</span></code> 字符）。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">404</span></code>: <a href="#id1"><span class="problematic" id="id2">``</span></a>adapter``（主体）与任何已配置的适配器不匹配。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">422</span></code>: Pydantic 级别的主体形状失败（缺少 <code class="docutils literal notranslate"><span class="pre">keys</span></code>，字段类型错误）。</p></li>
@@ -1143,7 +1117,7 @@ gone: deletions are reported only by the delete events.</p>
 </span><span id="line-8"><span class="s1">           "tags": {"adapter_revision": "abc123"}}</span>
 </span><span id="line-9"><span class="s1">        ]</span>
 </span><span id="line-10"><span class="s1">    }'</span>
-</span><span id="line-11"><span class="c1"># -&gt; {"accepted": 1, "ok": true}</span>
+</span><span id="line-11"><span class="c1"># -&gt; {"deleted": 2, "skipped": 0, "ok": true}</span>
 </span></code></pre></div>
 </div>
 </section>

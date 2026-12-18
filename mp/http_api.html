@@ -1089,8 +1089,7 @@ parameter on <code class="docutils literal notranslate"><span class="pre">GET</s
 field on <code class="docutils literal notranslate"><span class="pre">DELETE</span> <span class="pre">/cache/objects</span></code>. Omit it to target the <strong>primary</strong>
 (first-configured) adapter. When multiple adapters share a <code class="docutils literal notranslate"><span class="pre">type_name</span></code>,
 the first match wins. Use <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/config/adapters</span></code> to learn the valid
-selectors. A delete is addressed by the adapter’s medium rather than by the
-adapter itself: see <code class="docutils literal notranslate"><span class="pre">DELETE</span> <span class="pre">/cache/objects</span></code> below.</p>
+selectors.</p>
 <p>Both are intended for operator / admin workflows (“purge this
 user’s keys”, “show me what’s resident”, “garbage-collect orphans
 after a rename”). They are <strong>not</strong> on the inference data path.</p>
@@ -1107,18 +1106,6 @@ in-flight store/load tasks so an active transfer is never corrupted; L1 deletes
 skip read/write-locked keys unless <code class="docutils literal notranslate"><span class="pre">force</span></code> is set. Blocking adapter I/O is run
 off the event loop. When the tier includes L2 the primary (or selected) L2
 adapter must be configured, else <code class="docutils literal notranslate"><span class="pre">503</span></code>; a pure <code class="docutils literal notranslate"><span class="pre">l1</span></code> delete needs no adapter.</p>
-<p>An L1 delete covers every L1 manager. An L2 delete is addressed by the memory
-tags (segment and residency, for example local storage or remote storage) of
-the primary or selected adapter, and reaches <strong>every</strong> configured adapter that
-reports the same tags. With one adapter per medium this is the selected
-adapter only; two adapters on the same kind of medium both receive the delete.
-For example, on a node with S3 and Valkey (both remote storage), a delete with
-<code class="docutils literal notranslate"><span class="pre">"adapter":</span> <span class="pre">"s3"</span></code> also deletes the keys from Valkey. A later release is
-planned to extend memory tags, for example with custom extra tags, so that a
-delete can select one adapter exactly. An adapter whose delete fails is logged
-and skipped; the others still receive the delete.</p>
-<p>The call only accepts the delete: it does not report which keys were removed.
-Read the outcome from the delete events described below.</p>
 <p>Deletion is best effort. It does not wait for or cancel store or write-back
 tasks already in flight for these keys, so such a task can make a key resident
 again after the call returns. This also holds for <code class="docutils literal notranslate"><span class="pre">tier=all</span></code> and <code class="docutils literal notranslate"><span class="pre">force</span></code>.</p>
@@ -1181,24 +1168,19 @@ wire payloads. Tags are identity fields: names must be nonempty strings and
 values must be strings.</p>
 <p><strong>Response</strong> (<code class="docutils literal notranslate"><span class="pre">200</span> <span class="pre">OK</span></code>):</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="p">{</span>
-</span><span id="line-2"><span class="w">  </span><span class="nt">"accepted"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
-</span><span id="line-3"><span class="w">  </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="line-4"><span class="p">}</span>
+</span><span id="line-2"><span class="w">  </span><span class="nt">"deleted"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
+</span><span id="line-3"><span class="w">  </span><span class="nt">"skipped"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+</span><span id="line-4"><span class="w">  </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="line-5"><span class="p">}</span>
 </span></code></pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">accepted</span></code> is the number of keys handed to the storage for deletion. It is
-not a count of removed keys: a key that is absent, or kept because it is
-locked, is still counted. If the delete raises, the response is still <code class="docutils literal notranslate"><span class="pre">200</span></code>
-with <code class="docutils literal notranslate"><span class="pre">ok=false</span></code>, <code class="docutils literal notranslate"><span class="pre">accepted</span></code> <code class="docutils literal notranslate"><span class="pre">0</span></code> and an <code class="docutils literal notranslate"><span class="pre">error</span></code> field carrying the
-reason.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>Earlier releases returned <code class="docutils literal notranslate"><span class="pre">deleted</span></code> and <code class="docutils literal notranslate"><span class="pre">skipped</span></code> counts here. They are
-gone: deletions are reported only by the delete events.</p>
-</div>
+<p><code class="docutils literal notranslate"><span class="pre">deleted</span></code> is the total keys removed across the requested tiers (L1 removals
+plus the L2 batch size); <code class="docutils literal notranslate"><span class="pre">skipped</span></code> is the L1 keys refused because they were
+locked (non-force only). On an L2 adapter failure the response is still <code class="docutils literal notranslate"><span class="pre">200</span></code>
+with <code class="docutils literal notranslate"><span class="pre">ok=false</span></code> and an <code class="docutils literal notranslate"><span class="pre">error</span></code> field carrying the reason.</p>
 <p><strong>HTTP status codes:</strong></p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">200</span></code>: request accepted (check <code class="docutils literal notranslate"><span class="pre">ok</span></code>; <code class="docutils literal notranslate"><span class="pre">false</span></code> means the delete raised).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">200</span></code>: request processed (check <code class="docutils literal notranslate"><span class="pre">ok</span></code> for the L2 adapter outcome).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">400</span></code>: batch exceeds the limit, or a key payload violates an
 <code class="docutils literal notranslate"><span class="pre">ObjectKey</span></code> invariant (bad hex, <code class="docutils literal notranslate"><span class="pre">@</span></code> in <code class="docutils literal notranslate"><span class="pre">model_name</span></code>, forbidden
 <code class="docutils literal notranslate"><span class="pre">cache_salt</span></code> character).</p></li>
@@ -1219,7 +1201,7 @@ wrong field types).</p></li>
 </span><span id="line-8"><span class="s1">           "tags": {"adapter_revision": "abc123"}}</span>
 </span><span id="line-9"><span class="s1">        ]</span>
 </span><span id="line-10"><span class="s1">    }'</span>
-</span><span id="line-11"><span class="c1"># -&gt; {"accepted": 1, "ok": true}</span>
+</span><span id="line-11"><span class="c1"># -&gt; {"deleted": 2, "skipped": 0, "ok": true}</span>
 </span></code></pre></div>
 </div>
 </section>
