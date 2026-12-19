@@ -1263,33 +1263,39 @@ configured L2 adapters, so there is no <code class="docutils literal notranslate
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">keys</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">engine_id</span></code></p></td>
+<td><p>字符串</p></td>
+<td><p>Optional for both forms. Selects a layout matching the model and world
+size. Without an ID, the server prefers the legacy registration, then
+a single match or equivalent layouts.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">keys</span></code></p></td>
 <td><p>list[object]</p></td>
 <td><p>Keys form. Each <code class="docutils literal notranslate"><span class="pre">{"chunk_hash_hex",</span> <span class="pre">"model_name",</span> <span class="pre">"kv_rank",</span>
 <span class="pre">"object_group_id",</span> <span class="pre">"cache_salt",</span> <span class="pre">"tags"}</span></code>; they must agree on model,
 world size (packed in <code class="docutils literal notranslate"><span class="pre">kv_rank</span></code>), <code class="docutils literal notranslate"><span class="pre">cache_salt</span></code> and <code class="docutils literal notranslate"><span class="pre">tags</span></code>; at
 most 10,000 keys. The token-form fields below are then ignored.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">model_name</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">model_name</span></code></p></td>
 <td><p>字符串</p></td>
 <td><p>Tokens form, required. The served model id, exactly as registered
 (e.g. <code class="docutils literal notranslate"><span class="pre">Qwen/Qwen3-8B</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">world_size</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">world_size</span></code></p></td>
 <td><p>整数</p></td>
 <td><p>Tokens form, required. The value vLLM registered for the node's KV
 layout and rank fan-out (<code class="docutils literal notranslate"><span class="pre">1</span></code> for a single-GPU, TP=1 deployment).</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">token_ids</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">token_ids</span></code></p></td>
 <td><p>列表[int]</p></td>
 <td><p>Tokens form. The prompt token ids. Must use the same tokenizer /
 special-token settings as the store; only complete chunks are warmed.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cache_salt</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cache_salt</span></code></p></td>
 <td><p>字符串</p></td>
 <td><p>每个租户的密钥隔离；必须与存储匹配（默认 <code class="docutils literal notranslate"><span class="pre">""</span></code>）。</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tags</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tags</span></code></p></td>
 <td><p>map[string, string]</p></td>
 <td><p>Matching tags used when the content was stored, without the
 <code class="docutils literal notranslate"><span class="pre">lmcache.tag.</span></code> prefix (default <code class="docutils literal notranslate"><span class="pre">{}</span></code>). Empty tags select only
@@ -1314,9 +1320,10 @@ violates its invariants, or <code class="docutils literal notranslate"><span cla
 <li><p><code class="docutils literal notranslate"><span class="pre">422</span></code>: request body fails field-level validation, supplies both or
 neither of <code class="docutils literal notranslate"><span class="pre">keys</span></code> / <code class="docutils literal notranslate"><span class="pre">token_ids</span></code>, omits <code class="docutils literal notranslate"><span class="pre">model_name</span></code> or
 <code class="docutils literal notranslate"><span class="pre">world_size</span></code> in the tokens form, or carries more than 10,000 keys.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">503</span></code>: engine not initialized, or no layout registered for
-<code class="docutils literal notranslate"><span class="pre">(model_name,</span> <span class="pre">world_size)</span></code> — the model has not allocated KV cache on this
-node yet (start vLLM first).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">503</span></code>: engine not initialized, no usable layout, or an unknown or
+mismatched <code class="docutils literal notranslate"><span class="pre">engine_id</span></code>. If registrations conflict and there is no legacy
+entry, pass <code class="docutils literal notranslate"><span class="pre">engine_id</span></code> to select one. An explicit ID never falls back
+to a legacy registration.</p></li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">备注</p>
