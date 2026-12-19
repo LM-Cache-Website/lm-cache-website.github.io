@@ -309,7 +309,10 @@
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>tool<span class="w"> </span>&lt;tool-name&gt;<span class="w"> </span>&lt;action&gt;<span class="w"> </span><span class="o">[</span>options<span class="o">]</span>
 </span></code></pre></div>
 </div>
-<p>提供了三个工具：<code class="docutils literal notranslate"><span class="pre">cache-simulator</span></code> 重放查找日志，<code class="docutils literal notranslate"><span class="pre">transfer-channel-benchmark</span></code> 测量点对点读取吞吐量，以及 <code class="docutils literal notranslate"><span class="pre">flamegraph</span></code> 记录任何正在运行的进程。</p>
+<p>Four tools are available: <code class="docutils literal notranslate"><span class="pre">cache-simulator</span></code> replays lookup logs,
+<code class="docutils literal notranslate"><span class="pre">transfer-channel-benchmark</span></code> measures peer-to-peer read throughput,
+<code class="docutils literal notranslate"><span class="pre">flamegraph</span></code> profiles any running process, and <code class="docutils literal notranslate"><span class="pre">fsck</span></code> checks an FS L2
+cache directory.</p>
 <div class="admonition note">
 <p class="admonition-title">备注</p>
 <p><code class="docutils literal notranslate"><span class="pre">cache-simulator</span></code> 依赖于可选的 <code class="docutils literal notranslate"><span class="pre">plot</span></code> 附加组件（<code class="docutils literal notranslate"><span class="pre">sortedcontainers</span></code> / <code class="docutils literal notranslate"><span class="pre">matplotlib</span></code>）。如果它们未安装，子命令将会在 CLI 中静默省略。安装附加组件以启用它。</p>
@@ -545,6 +548,141 @@ diagnostics before retrying with a longer duration or corrected permissions.</p>
 <p>在生产服务器上，优先使用 <code class="docutils literal notranslate"><span class="pre">wall</span></code> / <code class="docutils literal notranslate"><span class="pre">gil</span></code> 并保持 <code class="docutils literal notranslate"><span class="pre">--duration</span></code> 较短；如果需要整个进程模式，<code class="docutils literal notranslate"><span class="pre">on-cpu</span></code> 的有限成本比在繁忙目标上的 bcc 模式更安全。</p>
 </section>
 </section>
+<section id="fsck">
+<h2>fsck<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#fsck" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#fsck'"><span>#</span></a></h2>
+<p>Check an FS L2 cache directory without modifying it. The FS adapters treat
+<code class="docutils literal notranslate"><span class="pre">base_path</span></code> as an opaque directory, so this reports the structural problems
+an operator can act on after a crash or a bad deploy.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>tool<span class="w"> </span>fsck<span class="w"> </span>/mnt/lmcache-l2
+</span></code></pre></div>
+</div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">Scanned 12840 files under /mnt/lmcache-l2
+</span><span id="line-2">Found 2 problems: 1 staging_leftover, 1 undecodable_name
+</span><span id="line-3">  [staging_leftover] a.tmp: staging file with a .tmp suffix
+</span><span id="line-4">  [undecodable_name] README.txt: name does not decode to an object key
+</span></code></pre></div>
+</div>
+<p>The scan is read-only: it never renames, deletes or rewrites a file, and only
+direct children of the given directory are treated as cache objects. Run it
+against a quiesced cache (server stopped or writes drained): an in-flight
+store's staging file looks like a leftover.</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 25.0%"/>
+<col style="width: 75.0%"/>
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Kind</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">undecodable_name</span></code></p></td>
+<td><p>The file name does not decode to an object key.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">non_canonical_name</span></code></p></td>
+<td><p>The name decodes, but is not the encoding the adapter writes (for
+example uppercase hex), so a lookup could never produce it.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">zero_byte_file</span></code></p></td>
+<td><p>An object file with no bytes (decodable or digest-named).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">staging_leftover</span></code></p></td>
+<td><p>A staging file the writer did not rename into place: a <code class="docutils literal notranslate"><span class="pre">.tmp</span></code> file, or
+a file under the configured <code class="docutils literal notranslate"><span class="pre">relative_tmp_dir</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+<p>Long names (<code class="docutils literal notranslate"><span class="pre">l-&lt;sha256&gt;.data</span></code>) are healthy when non-empty: the key is simply
+not recoverable from the name.</p>
+<section id="options">
+<h3>Options<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#options" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#options'"><span>#</span></a></h3>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 25.0%"/>
+<col style="width: 75.0%"/>
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>标志</p></th>
+<th class="head"><p>描述</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PATH</span></code></p></td>
+<td><p>FS L2 <code class="docutils literal notranslate"><span class="pre">base_path</span></code> to scan (positional, required).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--tmp-dir</span> <span class="pre">REL</span></code></p></td>
+<td><p>The adapter's <code class="docutils literal notranslate"><span class="pre">relative_tmp_dir</span></code>. Files under it are reported as
+staging leftovers. Absolute paths, <code class="docutils literal notranslate"><span class="pre">..</span></code>, the root itself and a
+missing directory are rejected.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--json</span></code></p></td>
+<td><p>Print a machine-readable JSON report. <code class="docutils literal notranslate"><span class="pre">--format</span> <span class="pre">json</span></code> does the same.</p></td>
+</tr>
+</tbody>
+</table>
+<p>The command needs the full <code class="docutils literal notranslate"><span class="pre">lmcache</span></code> install, because it decodes object keys
+with the shared codec; the lightweight <code class="docutils literal notranslate"><span class="pre">lmcache-cli</span></code> wheel does not ship it.</p>
+</section>
+<section id="json-output">
+<h3>JSON Output<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#json-output" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#json-output'"><span>#</span></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>tool<span class="w"> </span>fsck<span class="w"> </span>/mnt/lmcache-l2<span class="w"> </span>--json
+</span></code></pre></div>
+</div>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="p">{</span>
+</span><span id="line-2"><span class="w">  </span><span class="nt">"root"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/mnt/lmcache-l2"</span><span class="p">,</span>
+</span><span id="line-3"><span class="w">  </span><span class="nt">"files_scanned"</span><span class="p">:</span><span class="w"> </span><span class="mi">12840</span><span class="p">,</span>
+</span><span id="line-4"><span class="w">  </span><span class="nt">"clean"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+</span><span id="line-5"><span class="w">  </span><span class="nt">"counts"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="line-6"><span class="w">    </span><span class="nt">"staging_leftover"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+</span><span id="line-7"><span class="w">    </span><span class="nt">"undecodable_name"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+</span><span id="line-8"><span class="w">  </span><span class="p">},</span>
+</span><span id="line-9"><span class="w">  </span><span class="nt">"findings"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span id="line-10"><span class="w">    </span><span class="p">{</span>
+</span><span id="line-11"><span class="w">      </span><span class="nt">"kind"</span><span class="p">:</span><span class="w"> </span><span class="s2">"staging_leftover"</span><span class="p">,</span>
+</span><span id="line-12"><span class="w">      </span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"a.tmp"</span><span class="p">,</span>
+</span><span id="line-13"><span class="w">      </span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"staging file with a .tmp suffix"</span>
+</span><span id="line-14"><span class="w">    </span><span class="p">},</span>
+</span><span id="line-15"><span class="w">    </span><span class="p">{</span>
+</span><span id="line-16"><span class="w">      </span><span class="nt">"kind"</span><span class="p">:</span><span class="w"> </span><span class="s2">"undecodable_name"</span><span class="p">,</span>
+</span><span id="line-17"><span class="w">      </span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"README.txt"</span><span class="p">,</span>
+</span><span id="line-18"><span class="w">      </span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"name does not decode to an object key"</span>
+</span><span id="line-19"><span class="w">    </span><span class="p">}</span>
+</span><span id="line-20"><span class="w">  </span><span class="p">]</span>
+</span><span id="line-21"><span class="p">}</span>
+</span></code></pre></div>
+</div>
+</section>
+<section id="exit-codes">
+<h3>Exit Codes<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#exit-codes" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#exit-codes'"><span>#</span></a></h3>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 15.0%"/>
+<col style="width: 85.0%"/>
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Code</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+<td><p>The directory is clean.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td><p>The scan found at least one problem.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">2</span></code></p></td>
+<td><p>Usage error: the path is not a directory, or <code class="docutils literal notranslate"><span class="pre">--tmp-dir</span></code> is invalid.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">3</span></code></p></td>
+<td><p>The scan or the report write failed (for example an unreadable
+directory or a full disk).</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
 </section>
 </div><div class="flex justify-between items-center pt-6 mt-12 border-t border-border gap-4">
 <div class="mr-auto">
@@ -574,6 +712,12 @@ diagnostics before retrying with a longer duration or corrected permissions.</p>
 <li><a :data-current="activeSection === '#installation'" class="reference internal" href="#installation">安装</a></li>
 <li><a :data-current="activeSection === '#permissions'" class="reference internal" href="#permissions">权限</a></li>
 <li><a :data-current="activeSection === '#cost'" class="reference internal" href="#cost">成本</a></li>
+</ul>
+</li>
+<li><a :data-current="activeSection === '#fsck'" class="reference internal" href="#fsck">fsck</a><ul>
+<li><a :data-current="activeSection === '#options'" class="reference internal" href="#options">Options</a></li>
+<li><a :data-current="activeSection === '#json-output'" class="reference internal" href="#json-output">JSON Output</a></li>
+<li><a :data-current="activeSection === '#exit-codes'" class="reference internal" href="#exit-codes">Exit Codes</a></li>
 </ul>
 </li>
 </ul>
