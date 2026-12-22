@@ -686,8 +686,9 @@ To be notified instead of polling, set the <code class="docutils literal notrans
 the prefetch controller’s thread, or on the submitting thread for an
 L1-only prefetch. The <code class="docutils literal notranslate"><span class="pre">WAIT_PREFETCH_STATUS</span></code> RPC waits on
 <code class="docutils literal notranslate"><span class="pre">on_prefetch_finished</span></code> to avoid busy-polling on the load path.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">read_prefetched_results()</span></code> / <code class="docutils literal notranslate"><span class="pre">finish_read()</span></code> – Read
-prefetched data from L1 with automatic lock management.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">unsafe_read()</span></code> / <code class="docutils literal notranslate"><span class="pre">finish_read()</span></code> – Read prefetched data from L1
+under the read locks the prefetch took, then release exactly the keys
+that were read.</p></li>
 </ul>
 <p>See <a class="reference internal" href="multi_l1.html"><span class="doc">Multiple L1 Managers</span></a> for the internal write-placement and ownership foundations.
 Normal serving still uses one L1.</p>
@@ -803,11 +804,11 @@ found data back into L1.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">vLLM                MPCacheServer          StorageManager         L1Manager
 </span><span id="line-2"> |                       |                       |                    |
 </span><span id="line-3"> |---RETRIEVE(key)------&gt;|                       |                    |
-</span><span id="line-4"> |                       |--read_prefetched------&gt;|                    |
+</span><span id="line-4"> |                       |--unsafe_read----------&gt;|                    |
 </span><span id="line-5"> |                       |                       |--unsafe_read------&gt;|
-</span><span id="line-6"> |                       |                       |&lt;--memory_objs------|
+</span><span id="line-6"> |                       |&lt;--read keys, objs-----|&lt;--memory_objs------|
 </span><span id="line-7"> |                       |  (CPU-&gt;GPU copy)      |                    |
-</span><span id="line-8"> |                       |--finish_read_prefetch-&gt;|                    |
+</span><span id="line-8"> |                       |--finish_read----------&gt;|                    |
 </span><span id="line-9"> |                       |                       |--finish_read------&gt;|
 </span><span id="line-10"> |&lt;--event_handle--------|                       |                    |
 </span></code></pre></div>
