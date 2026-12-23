@@ -403,6 +403,24 @@ drains them to disk; nothing is retained in L1 once a store completes:</p>
 </span><span id="line-7"><span class="w">    </span>--l2-adapter<span class="w"> </span><span class="s1">'{"type": "fs_native", "base_path": "/data/lmcache/l2", "num_workers": 32, "use_odirect": true}'</span>
 </span></code></pre></div>
 </div>
+<p><strong>Loading without a DRAM copy.</strong>  Add a shadow L1 for storage beside the DRAM
+L1.  A lookup’s hits are then read from their files when the engine retrieves
+them, so they take no L1 memory while the request waits.  Stores and warm-up
+prefetches still go through the DRAM L1:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>server<span class="w"> </span><span class="se">\</span>
+</span><span id="line-2"><span class="w">    </span>--l1-manager<span class="w"> </span><span class="s1">'{"type": "DRAM", "tag": "dram", "size_gb": 32}'</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-3"><span class="w">    </span>--l1-manager<span class="w"> </span><span class="s1">'{"type": "SHADOW", "tag": "fs", "segment": "storage"}'</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-4"><span class="w">    </span>--eviction-policy<span class="w"> </span>LRU<span class="w"> </span><span class="se">\</span>
+</span><span id="line-5"><span class="w">    </span>--l2-store-policy<span class="w"> </span>skip_l1<span class="w"> </span><span class="se">\</span>
+</span><span id="line-6"><span class="w">    </span>--l2-adapter<span class="w"> </span><span class="s1">'{"type": "fs_native", "base_path": "/data/lmcache/l2"}'</span>
+</span></code></pre></div>
+</div>
+<p>This needs an NVIDIA GPU with cuFile, which GPUDirect Storage installs, a file
+system that supports <code class="docutils literal notranslate"><span class="pre">O_DIRECT</span></code>, and an engine that uses LMCache-driven
+transfer.  Without <code class="docutils literal notranslate"><span class="pre">O_DIRECT</span></code> the server refuses to start.  With engine-driven
+transfer every hit is recomputed, so do not add the shadow L1 there.  Remote file
+systems are untested; a slow one can delay all prefetches.  An adapter with a
+<code class="docutils literal notranslate"><span class="pre">serde</span></code> always loads through the DRAM L1.</p>
 </section>
 </div><div class="flex justify-between items-center pt-6 mt-12 border-t border-border gap-4">
 <div class="mr-auto">
