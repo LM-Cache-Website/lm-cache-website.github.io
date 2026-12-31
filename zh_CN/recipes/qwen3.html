@@ -314,6 +314,7 @@
 <li><p><a class="reference external" href="https://huggingface.co/Qwen/Qwen3-30B-A3B">Qwen/Qwen3-30B-A3B</a></p></li>
 <li><p><a class="reference external" href="https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8">Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8</a></p></li>
 <li><p><a class="reference external" href="https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct">Qwen/Qwen3-Coder-30B-A3B-Instruct</a></p></li>
+<li><p><a class="reference external" href="https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8">Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8</a></p></li>
 </ul>
 <div class="sd-tab-set docutils">
 <input checked="checked" id="sd-tab-item-0" name="sd-tab-set-0" type="radio"/>
@@ -378,6 +379,38 @@ vLLM</label><div class="sd-tab-content docutils" id="sd-tab-item-0-content">
 <div class="line-block">
 <div class="line"><br/></div>
 </div>
+<p><strong>Qwen3-Coder-30B-A3B-Instruct-FP8</strong> (1x H200 SXM5, high-concurrency multi-turn agents with ARC L1 tuning):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>server<span class="w"> </span><span class="se">\</span>
+</span><span id="line-2"><span class="w">    </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="w"> </span><span class="m">5566</span><span class="w"> </span>--http-port<span class="w"> </span><span class="m">8080</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-3"><span class="w">    </span>--l1-size-gb<span class="w"> </span><span class="m">64</span><span class="w"> </span>--no-l1-use-lazy<span class="w"> </span>--chunk-size<span class="w"> </span><span class="m">256</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-4"><span class="w">    </span>--eviction-policy<span class="w"> </span>ARC<span class="w"> </span><span class="se">\</span>
+</span><span id="line-5"><span class="w">    </span>--eviction-trigger-watermark<span class="w"> </span><span class="m">0</span>.95<span class="w"> </span><span class="se">\</span>
+</span><span id="line-6"><span class="w">    </span>--eviction-ratio<span class="w"> </span><span class="m">0</span>.05
+</span><span id="line-7">
+</span><span id="line-8">vllm<span class="w"> </span>serve<span class="w"> </span>Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8<span class="w"> </span><span class="se">\</span>
+</span><span id="line-9"><span class="w">    </span>--block-size<span class="w"> </span><span class="m">64</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-10"><span class="w">    </span>--enable-prefix-caching<span class="w"> </span><span class="se">\</span>
+</span><span id="line-11"><span class="w">    </span>--enable-auto-tool-choice<span class="w"> </span><span class="se">\</span>
+</span><span id="line-12"><span class="w">    </span>--tool-call-parser<span class="w"> </span>qwen3_coder<span class="w"> </span><span class="se">\</span>
+</span><span id="line-13"><span class="w">    </span>--kv-transfer-config<span class="w"> </span><span class="se">\</span>
+</span><span id="line-14"><span class="w">    </span><span class="s1">'{"kv_connector":"LMCacheMPConnector","kv_role":"kv_both","kv_connector_extra_config":{"lmcache.mp.host":"127.0.0.1","lmcache.mp.port":5566}}'</span>
+</span></code></pre></div>
+</div>
+<div class="admonition note">
+<p class="admonition-title">备注</p>
+<p>In a 9,408-request multi-turn coding-agent benchmark on 1x NVIDIA H200 SXM5
+(PCIe Gen5 x16, <code class="docutils literal notranslate"><span class="pre">vllm==0.35.0</span></code>, <code class="docutils literal notranslate"><span class="pre">lmcache==0.5.9</span></code>, <code class="docutils literal notranslate"><span class="pre">--gpu-memory-utilization</span> <span class="pre">0.45</span></code>,
+64 GiB L1 DRAM), switching from default <code class="docutils literal notranslate"><span class="pre">LRU</span></code> (watermark <code class="docutils literal notranslate"><span class="pre">0.80</span></code>, eviction ratio <code class="docutils literal notranslate"><span class="pre">0.20</span></code>)
+to <code class="docutils literal notranslate"><span class="pre">--eviction-policy</span> <span class="pre">ARC</span> <span class="pre">--eviction-trigger-watermark</span> <span class="pre">0.95</span> <span class="pre">--eviction-ratio</span> <span class="pre">0.05</span></code>
+raised active L1 usage from 50.7 GiB to 59.5 GiB, cut L1 chunk re-writes by 48%,
+and increased output throughput +18.6% at C=32 (610.0 to 723.7 tok/s; 2.67x GPU-only)
+and +35.7% at C=48 (431.0 to 584.8 tok/s; p95 TTFT 12.22 s to 8.66 s).
+See <a class="reference external" href="https://www.spheron.network/research/host-ram-kv-offload-lmcache-vllm-sglang/">Spheron Research Study 9</a>
+for full CSV telemetry and paired bootstrap CIs.</p>
+</div>
+<div class="line-block">
+<div class="line"><br/></div>
+</div>
 <p>调整 <code class="docutils literal notranslate"><span class="pre">--tensor-parallel-size</span></code> 以匹配您的硬件。有关通用 LMCache + vLLM 连接（端口、远程主机），请参见 <a class="reference internal" href="../getting_started/quickstart.html"><span class="doc">快速入门</span></a>。</p>
 <p>如果在 vLLM 设置中遇到任何问题，请参考 <a class="reference external" href="https://docs.vllm.ai/projects/recipes/en/latest/index.html">vLLM Recipes</a> 以获取更多详细信息。</p>
 </div>
@@ -420,7 +453,17 @@ TRT-LLM</label><div class="sd-tab-content docutils" id="sd-tab-item-2-content">
 </section>
 <section id="caveats">
 <h2>注意事项<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#caveats" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#caveats'"><span>#</span></a></h2>
-<p>没有已知的问题。</p>
+<ul class="simple">
+<li><p>On cloud GPU nodes running NVIDIA DCGM (<code class="docutils literal notranslate"><span class="pre">nv-hostengine</span></code>), port <code class="docutils literal notranslate"><span class="pre">5555</span></code> is
+bound by default on <code class="docutils literal notranslate"><span class="pre">127.0.0.1</span></code>, colliding with <code class="docutils literal notranslate"><span class="pre">lmcache</span> <span class="pre">server</span></code>'s default
+gRPC port. Pass <code class="docutils literal notranslate"><span class="pre">--host</span> <span class="pre">127.0.0.1</span> <span class="pre">--port</span> <span class="pre">5566</span></code> (or another free port) and
+set <code class="docutils literal notranslate"><span class="pre">"lmcache.mp.port":</span> <span class="pre">5566</span></code> in <code class="docutils literal notranslate"><span class="pre">kv_connector_extra_config</span></code>.</p></li>
+<li><p>For high-concurrency multi-turn workloads whose active KV approaches the L1
+pool size, pre-allocate pinned DRAM with <code class="docutils literal notranslate"><span class="pre">--no-l1-use-lazy</span></code> and raise
+<code class="docutils literal notranslate"><span class="pre">--eviction-trigger-watermark</span></code> above the <code class="docutils literal notranslate"><span class="pre">0.80</span></code> default (for example
+<code class="docutils literal notranslate"><span class="pre">0.95</span></code> with <code class="docutils literal notranslate"><span class="pre">--eviction-ratio</span> <span class="pre">0.05</span></code> and <code class="docutils literal notranslate"><span class="pre">--eviction-policy</span> <span class="pre">ARC</span></code>) to avoid
+leaving 15-20% of L1 DRAM idle under eviction churn.</p></li>
+</ul>
 </section>
 </section>
 </div><div class="flex justify-between items-center pt-6 mt-12 border-t border-border gap-4">
