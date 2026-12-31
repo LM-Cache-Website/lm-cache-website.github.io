@@ -1510,9 +1510,14 @@ config). The server makes <code class="docutils literal notranslate"><span class
 written under one adapter is never loaded for another adapter or for the base
 model. The tag is
 <code class="docutils literal notranslate"><span class="pre">hashlib.blake2b(f"{lora_name}\0{lora_path}".encode(),</span> <span class="pre">digest_size=16).hexdigest()</span></code>
-(<code class="docutils literal notranslate"><span class="pre">lora_cache_tag</span></code> in <code class="docutils literal notranslate"><span class="pre">lmcache/integration/vllm/utils.py</span></code>), so replicas and
-P/D peers share an adapter’s KV only when they load it under the same name
-and path. The connector ignores a <code class="docutils literal notranslate"><span class="pre">lmcache.tag.lora</span></code> value sent by the
+(<code class="docutils literal notranslate"><span class="pre">lora_cache_tag</span></code> in <code class="docutils literal notranslate"><span class="pre">lmcache/integration/vllm/utils.py</span></code>). When vLLM’s
+<code class="docutils literal notranslate"><span class="pre">LoRARequest.lora_version</span></code> is set, <code class="docutils literal notranslate"><span class="pre">f"\0{lora_version}"</span></code> is appended to the
+digested payload, as in vLLM’s own prefix cache. Set a new <code class="docutils literal notranslate"><span class="pre">lora_version</span></code>
+whenever new weights are loaded under the same name and path (for example with
+<code class="docutils literal notranslate"><span class="pre">load_inplace</span></code>), so KV computed with the old weights is not reused. Replicas
+and P/D peers therefore share an adapter’s KV only when they load it under the
+same name, path and version. An adapter without a version keeps the name and
+path tag. The connector ignores a <code class="docutils literal notranslate"><span class="pre">lmcache.tag.lora</span></code> value sent by the
 client.</p>
 <p>Base-model keys do not change, and adapter requests keep their
 <code class="docutils literal notranslate"><span class="pre">cache_salt</span></code>, so per-salt metrics and quotas still count them with their
