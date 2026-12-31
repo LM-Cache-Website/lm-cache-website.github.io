@@ -313,114 +313,130 @@ KV and recurrent state through the engines' hybrid cache groups.</p>
 <section id="validated-models">
 <h2>Validated models<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#validated-models" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#validated-models'"><span>#</span></a></h2>
 <ul class="simple">
-<li><p><a class="reference external" href="https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8">Qwen/Qwen4-35B-A3B-FP8</a>
-(four NVIDIA H200 GPUs, TP=4)</p></li>
+<li><p><a class="reference external" href="https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8">Qwen/Qwen4-35B-A3B-FP8</a> (4 GPUs)</p></li>
 </ul>
-<p>For this recipe, use the official Qwen4 image listed in the engine tab. Build
-and install LMCache from source inside that image using its PyTorch and CUDA
-toolchain before starting either process. The tested LMCache revision was
-<code class="docutils literal notranslate"><span class="pre">dev</span></code> commit <code class="docutils literal notranslate"><span class="pre">2b3d7c7e</span></code>. Follow the <strong>From Source</strong> instructions in
-<a class="reference internal" href="../getting_started/installation.html"><span class="doc">安装</span></a>. For general setup, see
-<a class="reference internal" href="../getting_started/quickstart.html"><span class="doc">快速入门</span></a>.</p>
-<p>Run the MP server and the engine in the same container for this example. Keep
-object-group separation enabled so the hybrid KV and recurrent state can be
-stored independently.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>server<span class="w"> </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="w"> </span><span class="m">5555</span><span class="w"> </span>--transport<span class="w"> </span>grpc<span class="w"> </span><span class="se">\</span>
-</span><span id="line-2"><span class="w">  </span>--grpc-server-mode<span class="w"> </span>aio<span class="w"> </span>--http-port<span class="w"> </span><span class="m">8081</span><span class="w"> </span>--l1-size-gb<span class="w"> </span><span class="m">16</span><span class="w"> </span><span class="se">\</span>
-</span><span id="line-3"><span class="w">  </span>--chunk-size<span class="w"> </span><span class="m">256</span><span class="w"> </span>--separate-object-groups
-</span></code></pre></div>
-</div>
+<p>Install LMCache from source in the engine container using the
+<strong>From Source</strong> instructions in <a class="reference internal" href="../getting_started/installation.html"><span class="doc">安装</span></a>.
+Run the MP server and the engine in the same container.</p>
 <div class="sd-tab-set docutils">
 <input checked="checked" id="sd-tab-item-0" name="sd-tab-set-0" type="radio"/>
 <label aria-controls="sd-tab-item-0-content" class="sd-tab-label" for="sd-tab-item-0">
 vLLM</label><div class="sd-tab-content docutils" id="sd-tab-item-0-content">
-<p><strong>Engine documentation.</strong>
-<a class="reference external" href="https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B">vLLM Qwen4 recipe</a>.</p>
-<p><strong>Status.</strong> Validated with the LMCache MP connector.</p>
-<div class="admonition note">
-<p class="admonition-title">备注</p>
-<p><a class="reference external" href="https://github.com/vllm-project/vllm/pull/71659">Qwen4 MoE support</a>
-has merged into vLLM <code class="docutils literal notranslate"><span class="pre">main</span></code>. As of December 9, 2026, the upstream
-Qwen4 recipe specifies a nightly build ahead of the stable release.
-Use the official <code class="docutils literal notranslate"><span class="pre">vllm/vllm-openai:qwen4</span></code> image to reproduce the
-LMCache validation below.</p>
-</div>
-<p>Set <code class="docutils literal notranslate"><span class="pre">VLLM_ENABLE_CUDA_COMPATIBILITY=1</span></code> in the container environment if
-the host driver needs CUDA forward compatibility.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nv">VLLM_SERVER_DEV_MODE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">VLLM_USE_RUST_FRONTEND</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="se">\</span>
-</span><span id="line-2"><span class="w">  </span>vllm<span class="w"> </span>serve<span class="w"> </span>Qwen/Qwen4-35B-A3B-FP8<span class="w"> </span><span class="se">\</span>
-</span><span id="line-3"><span class="w">  </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--tensor-parallel-size<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
-</span><span id="line-4"><span class="w">  </span>--trust-remote-code<span class="w"> </span>--dtype<span class="w"> </span>bfloat16<span class="w"> </span>--kv-cache-dtype<span class="w"> </span>auto<span class="w"> </span><span class="se">\</span>
-</span><span id="line-5"><span class="w">  </span>--attention-config.indexer_kv_dtype<span class="w"> </span>fp8<span class="w"> </span>--language-model-only<span class="w"> </span><span class="se">\</span>
-</span><span id="line-6"><span class="w">  </span>--enable-prefix-caching<span class="w"> </span>--enable-prompt-tokens-details<span class="w"> </span><span class="se">\</span>
-</span><span id="line-7"><span class="w">  </span>--max-model-len<span class="w"> </span><span class="m">16384</span><span class="w"> </span>--max-num-seqs<span class="w"> </span><span class="m">4</span><span class="w"> </span>--max-num-batched-tokens<span class="w"> </span><span class="m">8192</span><span class="w"> </span><span class="se">\</span>
-</span><span id="line-8"><span class="w">  </span>--gpu-memory-utilization<span class="w"> </span><span class="m">0</span>.45<span class="w"> </span>--disable-flashinfer-autotune<span class="w"> </span>--enforce-eager<span class="w"> </span><span class="se">\</span>
-</span><span id="line-9"><span class="w">  </span>--kv-transfer-config<span class="w"> </span><span class="s1">'{</span>
-</span><span id="line-10"><span class="s1">    "kv_connector": "LMCacheMPConnector",</span>
-</span><span id="line-11"><span class="s1">    "kv_connector_module_path": "lmcache.integration.vllm.lmcache_mp_connector",</span>
-</span><span id="line-12"><span class="s1">    "kv_role": "kv_both",</span>
-</span><span id="line-13"><span class="s1">    "kv_connector_extra_config": {</span>
-</span><span id="line-14"><span class="s1">      "lmcache.mp.host": "grpc://127.0.0.1",</span>
-</span><span id="line-15"><span class="s1">      "lmcache.mp.port": 5555</span>
-</span><span id="line-16"><span class="s1">    }</span>
-</span><span id="line-17"><span class="s1">  }'</span>
+<p><strong>Engine documentation:</strong>
+<a class="reference external" href="https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B">Qwen4-35B-A3B vLLM recipe</a>.</p>
+<p><strong>Status:</strong> Validated with LMCache.</p>
+<p>Use the standard <code class="docutils literal notranslate"><span class="pre">vllm/vllm-openai</span></code> image (tested with 0.36.0). Keep the
+hybrid KV cache manager and object-group separation enabled so
+LMCache can store QSA pages and GDN state independently.</p>
+<p>Start the LMCache MP server.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>server<span class="w"> </span><span class="se">\</span>
+</span><span id="line-2"><span class="w">    </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="se">\</span>
+</span><span id="line-3"><span class="w">    </span>--grpc-server-mode<span class="w"> </span>aio<span class="w"> </span><span class="se">\</span>
+</span><span id="line-4"><span class="w">    </span>--http-port<span class="w"> </span><span class="m">8081</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-5"><span class="w">    </span>--chunk-size<span class="w"> </span><span class="m">256</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-6"><span class="w">    </span>--l1-size-gb<span class="w"> </span><span class="m">16</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-7"><span class="w">    </span>--eviction-policy<span class="w"> </span>LRU<span class="w"> </span><span class="se">\</span>
+</span><span id="line-8"><span class="w">    </span>--separate-object-groups
 </span></code></pre></div>
 </div>
-<p>The module path selects the connector shipped with LMCache. Leave vLLM's
-hybrid KV cache manager enabled. In the tested configuration vLLM chose a
-<strong>576-token block</strong> to accommodate the GDN state page. LMCache rounded the
-server minimum of 256 up to a <strong>576-token chunk</strong> for this registration.
-Use the engine's startup log to check the block size on other hardware
-or KV configurations. See <a class="reference internal" href="../mp/chunk_size_negotiation.html"><span class="doc">Multiple Chunk Sizes in MP Mode</span></a>.</p>
-<p>The validation sent an 8,193-token text prompt, waited for LMCache to
-store it, and cleared the local prefix cache with
-<code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/reset_prefix_cache?reset_external=false</span></code>. After the reset
-returned <code class="docutils literal notranslate"><span class="pre">"success":</span> <span class="pre">true</span></code>, replaying the identical prompt reused
-<strong>8,064 tokens</strong> from LMCache (14 complete chunks), as reported by the
-<code class="docutils literal notranslate"><span class="pre">external_kv_transfer</span></code> source in <code class="docutils literal notranslate"><span class="pre">vllm:prompt_tokens_by_source_total</span></code>.</p>
+<div class="line-block">
+<div class="line"><br/></div>
+</div>
+<p>Start vLLM with the LMCache MP connector (4 GPUs).</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nv">VLLM_USE_RUST_FRONTEND</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-2"><span class="w">  </span>vllm<span class="w"> </span>serve<span class="w"> </span>Qwen/Qwen4-35B-A3B-FP8<span class="w"> </span><span class="se">\</span>
+</span><span id="line-3"><span class="w">    </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="se">\</span>
+</span><span id="line-4"><span class="w">    </span>--tensor-parallel-size<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-5"><span class="w">    </span>--trust-remote-code<span class="w"> </span><span class="se">\</span>
+</span><span id="line-6"><span class="w">    </span>--dtype<span class="w"> </span>bfloat16<span class="w"> </span><span class="se">\</span>
+</span><span id="line-7"><span class="w">    </span>--kv-cache-dtype<span class="w"> </span>auto<span class="w"> </span><span class="se">\</span>
+</span><span id="line-8"><span class="w">    </span>--attention-config.indexer_kv_dtype<span class="w"> </span>fp8<span class="w"> </span><span class="se">\</span>
+</span><span id="line-9"><span class="w">    </span>--language-model-only<span class="w"> </span><span class="se">\</span>
+</span><span id="line-10"><span class="w">    </span>--enable-prefix-caching<span class="w"> </span><span class="se">\</span>
+</span><span id="line-11"><span class="w">    </span>--max-model-len<span class="w"> </span><span class="m">16384</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-12"><span class="w">    </span>--max-num-seqs<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-13"><span class="w">    </span>--max-num-batched-tokens<span class="w"> </span><span class="m">8192</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-14"><span class="w">    </span>--gpu-memory-utilization<span class="w"> </span><span class="m">0</span>.45<span class="w"> </span><span class="se">\</span>
+</span><span id="line-15"><span class="w">    </span>--disable-flashinfer-autotune<span class="w"> </span><span class="se">\</span>
+</span><span id="line-16"><span class="w">    </span>--enforce-eager<span class="w"> </span><span class="se">\</span>
+</span><span id="line-17"><span class="w">    </span>--kv-transfer-config<span class="w"> </span><span class="s1">'{</span>
+</span><span id="line-18"><span class="s1">        "kv_connector": "LMCacheMPConnector",</span>
+</span><span id="line-19"><span class="s1">        "kv_connector_module_path": "lmcache.integration.vllm.lmcache_mp_connector",</span>
+</span><span id="line-20"><span class="s1">        "kv_role": "kv_both",</span>
+</span><span id="line-21"><span class="s1">        "kv_connector_extra_config": {</span>
+</span><span id="line-22"><span class="s1">            "lmcache.mp.host": "grpc://127.0.0.1",</span>
+</span><span id="line-23"><span class="s1">            "lmcache.mp.port": 5555</span>
+</span><span id="line-24"><span class="s1">        }</span>
+</span><span id="line-25"><span class="s1">    }'</span>
+</span></code></pre></div>
+</div>
+<div class="line-block">
+<div class="line"><br/></div>
+</div>
+<p><strong>Chunk size.</strong> vLLM sizes the attention block to fit a GDN state
+page. With the settings above, vLLM selects a 576-token block and
+LMCache rounds the 256-token minimum up to 576. Check the block size
+in the vLLM startup log when changing the KV dtype or backend.
+See <a class="reference internal" href="../mp/chunk_size_negotiation.html"><span class="doc">Multiple Chunk Sizes in MP Mode</span></a>.</p>
 </div>
 <input id="sd-tab-item-1" name="sd-tab-set-0" type="radio"/>
 <label aria-controls="sd-tab-item-1-content" class="sd-tab-label" for="sd-tab-item-1">
 SGLang</label><div class="sd-tab-content docutils" id="sd-tab-item-1-content">
-<p><strong>Engine documentation.</strong>
-<a class="reference external" href="https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B">SGLang Qwen4 cookbook</a>.</p>
-<p><strong>Status.</strong> Validated with LMCache through Unified Radix Cache.</p>
-<div class="admonition note">
-<p class="admonition-title">备注</p>
-<p>The <a class="reference external" href="https://github.com/sgl-project/sglang/pull/55182">SGLang Qwen4 day-0 PR</a>
-was still open on December 9, 2026. Use the official
-<code class="docutils literal notranslate"><span class="pre">lmsysorg/sglang:qwen4</span></code> image for the validated Unified Radix setup.</p>
+<p><strong>Engine documentation:</strong>
+<a class="reference external" href="https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B">Qwen4-35B-A3B SGLang cookbook</a>.</p>
+<p><strong>Status:</strong> Validated with LMCache.</p>
+<p>Use the standard <code class="docutils literal notranslate"><span class="pre">lmsysorg/sglang</span></code> image (tested with 1.0.1).
+Leave the linear attention backends at their defaults.</p>
+<p>Start the LMCache MP server.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">lmcache<span class="w"> </span>server<span class="w"> </span><span class="se">\</span>
+</span><span id="line-2"><span class="w">    </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="se">\</span>
+</span><span id="line-3"><span class="w">    </span>--grpc-server-mode<span class="w"> </span>aio<span class="w"> </span><span class="se">\</span>
+</span><span id="line-4"><span class="w">    </span>--http-port<span class="w"> </span><span class="m">8081</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-5"><span class="w">    </span>--chunk-size<span class="w"> </span><span class="m">256</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-6"><span class="w">    </span>--l1-size-gb<span class="w"> </span><span class="m">16</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-7"><span class="w">    </span>--eviction-policy<span class="w"> </span>LRU<span class="w"> </span><span class="se">\</span>
+</span><span id="line-8"><span class="w">    </span>--separate-object-groups
+</span></code></pre></div>
 </div>
-<p>In <code class="docutils literal notranslate"><span class="pre">lmcache_config.yaml</span></code>, set the LMCache endpoint:</p>
+<div class="line-block">
+<div class="line"><br/></div>
+</div>
+<p>Set the MP server endpoint in <code class="docutils literal notranslate"><span class="pre">lmcache_config.yaml</span></code>.</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nt">mp_host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">127.0.0.1</span>
 </span><span id="line-2"><span class="nt">mp_port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5555</span>
 </span></code></pre></div>
 </div>
+<div class="line-block">
+<div class="line"><br/></div>
+</div>
+<p>Start SGLang with LMCache Unified Radix Cache (4 GPUs).</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nv">SGLANG_UNIFIED_RADIX_TREE_CORE_BACKEND</span><span class="o">=</span>python<span class="w"> </span><span class="se">\</span>
 </span><span id="line-2"><span class="w">  </span>sglang<span class="w"> </span>serve<span class="w"> </span>--model-path<span class="w"> </span>Qwen/Qwen4-35B-A3B-FP8<span class="w"> </span><span class="se">\</span>
-</span><span id="line-3"><span class="w">  </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--tp-size<span class="w"> </span><span class="m">4</span><span class="w"> </span>--trust-remote-code<span class="w"> </span><span class="se">\</span>
-</span><span id="line-4"><span class="w">  </span>--max-total-tokens<span class="w"> </span><span class="m">32768</span><span class="w"> </span>--context-length<span class="w"> </span><span class="m">16384</span><span class="w"> </span><span class="se">\</span>
-</span><span id="line-5"><span class="w">  </span>--max-running-requests<span class="w"> </span><span class="m">4</span><span class="w"> </span>--mem-fraction-static<span class="w"> </span><span class="m">0</span>.78<span class="w"> </span><span class="se">\</span>
-</span><span id="line-6"><span class="w">  </span>--linear-attn-prefill-backend<span class="w"> </span>flashinfer<span class="w"> </span><span class="se">\</span>
-</span><span id="line-7"><span class="w">  </span>--linear-attn-decode-backend<span class="w"> </span>flashinfer<span class="w"> </span><span class="se">\</span>
-</span><span id="line-8"><span class="w">  </span>--qsa-indexer-dtype<span class="w"> </span>fp8_e4m3<span class="w"> </span><span class="se">\</span>
-</span><span id="line-9"><span class="w">  </span>--enable-cache-report<span class="w"> </span>--enable-lmcache<span class="w"> </span><span class="se">\</span>
-</span><span id="line-10"><span class="w">  </span>--lmcache-config-file<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/lmcache_config.yaml"</span>
+</span><span id="line-3"><span class="w">    </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="se">\</span>
+</span><span id="line-4"><span class="w">    </span>--tp-size<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-5"><span class="w">    </span>--trust-remote-code<span class="w"> </span><span class="se">\</span>
+</span><span id="line-6"><span class="w">    </span>--max-total-tokens<span class="w"> </span><span class="m">32768</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-7"><span class="w">    </span>--context-length<span class="w"> </span><span class="m">16384</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-8"><span class="w">    </span>--max-running-requests<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+</span><span id="line-9"><span class="w">    </span>--mem-fraction-static<span class="w"> </span><span class="m">0</span>.78<span class="w"> </span><span class="se">\</span>
+</span><span id="line-10"><span class="w">    </span>--qsa-indexer-dtype<span class="w"> </span>fp8_e4m3<span class="w"> </span><span class="se">\</span>
+</span><span id="line-11"><span class="w">    </span>--disable-flashinfer-autotune<span class="w"> </span><span class="se">\</span>
+</span><span id="line-12"><span class="w">    </span>--enable-cache-report<span class="w"> </span><span class="se">\</span>
+</span><span id="line-13"><span class="w">    </span>--enable-lmcache<span class="w"> </span><span class="se">\</span>
+</span><span id="line-14"><span class="w">    </span>--lmcache-config-file<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/lmcache_config.yaml"</span>
 </span></code></pre></div>
 </div>
-<p>The image selects a <strong>64-token page</strong> for compressed QSA, including when
-a different page size is passed on the command line. The effective
-LMCache chunk remains <strong>256 tokens</strong>. Check the effective page size in
-<code class="docutils literal notranslate"><span class="pre">/server_info</span></code>.</p>
-<p>After LMCache stored the 8,193-token text prompt, the validation cleared
-the local prefix cache with <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/flush_cache</span></code> and replayed the same
-prompt. The response reported <strong>8,192 tokens</strong> from LMCache (32 complete
-chunks) in <code class="docutils literal notranslate"><span class="pre">cached_tokens_details.storage</span></code>.</p>
+<div class="line-block">
+<div class="line"><br/></div>
+</div>
+<p><strong>Chunk size.</strong> SGLang uses 64-token pages for compressed QSA.
+The configured 256-token chunk spans four pages and needs no
+adjustment.</p>
 </div>
 <input id="sd-tab-item-2" name="sd-tab-set-0" type="radio"/>
 <label aria-controls="sd-tab-item-2-content" class="sd-tab-label" for="sd-tab-item-2">
 TRT-LLM</label><div class="sd-tab-content docutils" id="sd-tab-item-2-content">
-<p><strong>Status.</strong> LMCache validation is pending.</p>
+<p><strong>Status:</strong> Not validated with LMCache.</p>
 </div>
 </div>
 </section>
@@ -453,7 +469,7 @@ CacheBlend is unavailable for this layout. See <a class="reference internal" hre
 </section>
 <section id="mtp-speculative-decoding-support">
 <h2>MTP (speculative decoding) support<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#mtp-speculative-decoding-support" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#mtp-speculative-decoding-support'"><span>#</span></a></h2>
-<p>LMCache validation used standard decoding. MTP validation is pending.</p>
+<p><strong>Status:</strong> Not yet validated with LMCache.</p>
 </section>
 <section id="caveats">
 <h2>Caveats<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#caveats" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#caveats'"><span>#</span></a></h2>
