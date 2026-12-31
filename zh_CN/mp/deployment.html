@@ -649,18 +649,18 @@ implementation it ended up with:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">Creating EngineDrivenContextShm (shm_name=lmcache_l1_pool_lmcache_pool, pool_size=...)
 </span></code></pre></div>
 </div>
-<p>If the SHM segment cannot be attached (for example the worker container
-lacks <code class="docutils literal notranslate"><span class="pre">--ipc</span> <span class="pre">host</span></code> or <code class="docutils literal notranslate"><span class="pre">/dev/shm</span></code> is too small) the worker falls back
-at this point and logs:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">Failed to initialize SHM context (shm_name=...), falling back to inline tensor transport
+<p>If the worker cannot attach to the SHM segment (for example, it runs in a
+container with a separate <code class="docutils literal notranslate"><span class="pre">/dev/shm</span></code> mount), it registers again and
+requests inline transfer. The worker logs:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">Cannot attach to SHM pool .... Requesting inline mode
 </span><span id="line-2">Creating EngineDrivenContextInline
 </span></code></pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">Creating</span> <span class="pre">EngineDrivenContextInline</span></code> without a preceding SHM line means
-the server advertised no pool (<code class="docutils literal notranslate"><span class="pre">--shm-name</span></code> unset or lazy allocation
-on).  Check these lines rather than the <code class="docutils literal notranslate"><span class="pre">mode=</span></code> field of the later
-<code class="docutils literal notranslate"><span class="pre">Worker</span> <span class="pre">engine-driven</span> <span class="pre">context</span> <span class="pre">registered</span> <span class="pre">(...)</span></code> message, which reflects
-what the server advertised, not whether SHM attachment succeeded.</p>
+<p>The worker starts inline transfers only after the server confirms the new
+registration. A server that still advertises a SHM pool after the retry
+causes registration to fail. The <code class="docutils literal notranslate"><span class="pre">mode=</span></code> field in the
+<code class="docutils literal notranslate"><span class="pre">Worker</span> <span class="pre">engine-driven</span> <span class="pre">context</span> <span class="pre">registered</span> <span class="pre">(...)</span></code> message shows the active
+transport.</p>
 </div>
 <p>The typed inline protocol is not compatible with older workers or servers.
 Upgrade both sides together; payloads from the previous untyped protocol are
